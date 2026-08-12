@@ -1,0 +1,2193 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>₱eso Vault — Growth &amp; Decay Challenge</title>
+<meta name="description" content="A classroom game show for compound interest and depreciation: spin the wheel to call a student, then answer with lifelines on the line.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,900&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   1. DESIGN TOKENS
+   ============================================================ */
+:root{
+  --ink:#0B1220; --ink-soft:#121B2E; --ink-softer:#1A2540;
+  --gold:#C9A227; --gold-light:#E8C766; --gold-dim:#8A711F;
+  --rust:#B5462F; --rust-light:#CE6B4B;
+  --teal:#1F6F6B; --teal-light:#3D9C96;
+  --text:#F4F1E8; --text-dim:#BFC5D6; --muted:#96A0B5;
+  --border:rgba(232,228,216,0.14); --card:rgba(255,255,255,0.045);
+  --shadow:0 24px 60px -24px rgba(0,0,0,0.65);
+  --radius-lg:22px; --radius-md:14px; --radius-sm:9px;
+  --font-display:'Fraunces',serif; --font-body:'Inter',sans-serif; --font-mono:'IBM Plex Mono',monospace;
+  color-scheme: dark;
+}
+html[data-theme="light"]{
+  --ink:#F7F3E9; --ink-soft:#FFFFFF; --ink-softer:#EFE9DA;
+  --text:#191510; --text-dim:#42402f; --muted:#5c5642;
+  --border:rgba(28,23,16,0.16); --card:rgba(28,23,16,0.045);
+  --shadow:0 24px 60px -24px rgba(28,23,16,0.28);
+  /* Darker, higher-contrast accent variants for text/borders on light backgrounds.
+     The base --gold/--teal-light/--rust-light are tuned for dark backgrounds and
+     fail WCAG contrast on cream/white, so light mode gets its own readable set. */
+  --gold-light:#8A6414; --gold-dim:#6E5010;
+  --teal-light:#1B615D; --rust-light:#A8432B;
+  color-scheme: light;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{margin:0; background:var(--ink); color:var(--text); font-family:var(--font-body); -webkit-font-smoothing:antialiased; transition:background .4s ease,color .4s ease; overflow-x:hidden; min-height:100vh; line-height:1.5;}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms !important; transition-duration:.001ms !important;}}
+h1,h2,h3,h4{font-family:var(--font-display); margin:0; letter-spacing:-0.01em;}
+p{margin:0;}
+button{font-family:var(--font-body); cursor:pointer;}
+button:disabled{cursor:not-allowed;}
+::selection{background:var(--gold); color:var(--ink);}
+::-webkit-scrollbar{width:10px;height:10px;} ::-webkit-scrollbar-track{background:transparent;} ::-webkit-scrollbar-thumb{background:var(--border); border-radius:10px;}
+:focus-visible{outline:2px solid var(--gold); outline-offset:3px; border-radius:4px;}
+.mono{font-family:var(--font-mono);}
+.sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+
+/* ============================================================
+   2. TOPBAR / SHELL
+   ============================================================ */
+.topbar{position:sticky; top:0; z-index:50; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  padding:12px 18px; background:linear-gradient(180deg, var(--ink-soft), rgba(18,27,46,0.85)); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);}
+html[data-theme="light"] .topbar{background:linear-gradient(180deg, var(--ink-soft), rgba(255,255,255,0.85));}
+.brand{display:flex; align-items:center; gap:10px; min-width:0;}
+.brand svg{width:32px; height:32px; flex-shrink:0;}
+.brand-text{min-width:0;}
+.brand-text h1{font-size:16px; font-weight:700; line-height:1.1; white-space:nowrap;}
+.brand-text span{display:block; font-family:var(--font-mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold-light); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.topbar-right{display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
+.round-pill{font-family:var(--font-mono); font-size:12px; padding:8px 13px; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--text-dim); display:none; align-items:center; gap:6px; font-weight:600;}
+.round-pill.show{display:inline-flex;}
+.icon-btn{width:42px; height:42px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text-dim); display:flex; align-items:center; justify-content:center; transition:all .18s; flex-shrink:0;}
+.icon-btn:hover{color:var(--gold-light); border-color:var(--gold);}
+.icon-btn svg{width:18px; height:18px;}
+
+main{max-width:1120px; margin:0 auto; padding:clamp(12px,2vw,20px) clamp(16px,3vw,26px) 20px; width:100%;}
+.screen{display:none; animation:fadeUp .45s ease;}
+.screen.active{display:block;}
+/* The Wheel screen's content varies a lot (before/after a spin), so it's
+   centered in the available viewport height to avoid a big empty gap or a
+   cramped bottom edge. The Question screen sizes to its content naturally. */
+#screen-wheel.active{display:flex; flex-direction:column; min-height:calc(100dvh - 66px - 24px);}
+@keyframes fadeUp{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);}}
+
+.eyebrow{font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.14em; font-size:12px; color:var(--gold-light); display:flex; align-items:center; gap:8px; margin-bottom:12px; font-weight:600;}
+.eyebrow::before{content:''; width:18px; height:2px; background:var(--gold-light); border-radius:2px;}
+.card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow);}
+
+/* ============================================================
+   3. SETUP SCREEN
+   ============================================================ */
+.hero-setup{display:grid; grid-template-columns:1.2fr .8fr; gap:28px; align-items:center; margin-bottom:22px;}
+@media (max-width:820px){.hero-setup{grid-template-columns:1fr; margin-bottom:18px;}}
+.hero-setup h2{font-size:clamp(24px,3.4vw,36px); line-height:1.08; font-weight:700;}
+.hero-setup h2 em{font-style:normal; color:var(--gold-light);}
+.hero-sub{margin-top:12px; color:var(--text-dim); font-size:14.5px; line-height:1.6; max-width:54ch;}
+.hero-art{display:flex; align-items:center; justify-content:center;}
+.hero-art svg{width:100%; max-width:230px; height:auto;}
+
+.setup-grid{display:grid; grid-template-columns:1.15fr .85fr; gap:20px;}
+@media (max-width:820px){.setup-grid{grid-template-columns:1fr;}}
+.panel{padding:20px 22px 22px;}
+.panel h3{font-size:17px; font-weight:700; margin-bottom:4px;}
+.panel .hint-txt{color:var(--muted); font-size:12.5px; margin-bottom:14px; line-height:1.5;}
+.roster-input-row{display:flex; gap:8px; margin-bottom:12px;}
+.roster-input-row input{flex:1; padding:13px 15px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--ink-softer); color:var(--text); font-size:14.5px; min-height:46px;}
+.roster-input-row input:focus{border-color:var(--gold);}
+.btn{border:none; border-radius:var(--radius-sm); font-weight:700; font-size:14px; padding:13px 20px; min-height:46px; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:all .18s; white-space:nowrap;}
+.btn-gold{background:linear-gradient(135deg,var(--gold-light),var(--gold)); color:#1B1404;}
+.btn-gold:hover{filter:brightness(1.08); transform:translateY(-1px);}
+.btn-gold:disabled{opacity:.4; filter:none; transform:none;}
+.btn-outline{background:transparent; border:1px solid var(--border); color:var(--text);}
+.btn-outline:hover{border-color:var(--gold); color:var(--gold-light);}
+.btn-ghost{background:var(--card); border:1px solid var(--border); color:var(--text-dim);}
+.btn-ghost:hover{color:var(--text);}
+.btn-teal{background:linear-gradient(135deg,var(--teal-light),var(--teal)); color:#08221F;}
+.btn-teal:hover{filter:brightness(1.08);}
+.btn-block{width:100%;}
+.btn svg{width:15px; height:15px;}
+
+.chip-list{display:flex; flex-wrap:wrap; gap:8px; min-height:38px; margin-bottom:14px;}
+.chip{display:flex; align-items:center; gap:8px; background:var(--ink-softer); border:1px solid var(--border); padding:7px 8px 7px 12px; border-radius:999px; font-size:13px; font-weight:600;}
+.chip .avatar-dot{width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; color:#fff; font-family:var(--font-mono);}
+.chip button{background:none; border:none; color:var(--muted); width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center;}
+.chip button:hover{color:var(--rust-light); background:rgba(181,70,47,.15);}
+.chip-empty{color:var(--muted); font-size:12.5px; font-style:italic; padding:10px 2px;}
+
+.opt-row{display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); font-size:14px; gap:14px;}
+.opt-row:last-of-type{border-bottom:none;}
+.opt-row label{font-weight:600;}
+.opt-row select{background:var(--ink-softer); border:1px solid var(--border); color:var(--text); padding:9px 12px; border-radius:8px; font-size:13.5px; font-family:var(--font-mono); min-height:40px;}
+.switch{position:relative; width:40px; height:22px; border-radius:999px; background:var(--ink-softer); border:1px solid var(--border); flex-shrink:0;}
+.switch input{position:absolute; inset:0; opacity:0; margin:0; cursor:pointer;}
+.switch .knob{position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--muted); transition:all .2s;}
+.switch input:checked + .knob{background:var(--gold); left:20px;}
+
+.qbank-preview{display:flex; flex-wrap:wrap; gap:6px; margin-top:16px;}
+.tag{font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em; padding:4px 9px; border-radius:999px; border:1px solid var(--border);}
+.tag-growth{color:var(--teal-light); border-color:rgba(61,156,150,.4);}
+.tag-decay{color:var(--rust-light); border-color:rgba(206,107,75,.4);}
+.tag-concept{color:var(--gold-light); border-color:rgba(232,199,102,.4);}
+
+/* ============================================================
+   4. WHEEL SCREEN
+   ============================================================ */
+.progress-dots{display:flex; gap:6px; justify-content:center; margin-bottom:10px; flex-wrap:wrap;}
+.pdot{width:8px; height:8px; border-radius:50%; background:var(--card); border:1px solid var(--border);}
+.pdot.done{background:var(--teal);border-color:var(--teal);}
+.pdot.cur{background:var(--gold); border-color:var(--gold); transform:scale(1.35);}
+
+.wheel-stage{display:flex; flex-direction:column; align-items:center; gap:9px; padding:6px 20px 6px; flex:1; justify-content:center;}
+.wheel-wrap{position:relative; width:min(280px,74vw,30vh); height:min(280px,74vw,30vh);}
+.wheel-pointer{position:absolute; top:-16px; left:50%; transform:translateX(-50%); width:0; height:0;
+  border-left:16px solid transparent; border-right:16px solid transparent; border-top:26px solid var(--gold-light);
+  filter:drop-shadow(0 3px 4px rgba(0,0,0,.4)); z-index:5;}
+.wheel{width:100%; height:100%; border-radius:50%; position:relative; border:7px solid var(--gold);
+  box-shadow:0 0 0 3px var(--ink), 0 30px 60px -20px rgba(0,0,0,.7), inset 0 0 30px rgba(0,0,0,.3);
+  transition:transform 4.6s cubic-bezier(.14,.68,.15,1);}
+.wheel-labels{position:absolute; inset:0;}
+.wheel-label{position:absolute; top:50%; left:50%; width:112px; margin-left:-56px; text-align:center; font-size:12.5px; font-weight:800; color:#fff;
+  text-shadow:0 1px 2px rgba(0,0,0,.85), 0 0 6px rgba(0,0,0,.5); transform-origin:center; pointer-events:none; letter-spacing:.01em;}
+.wheel-hub{position:absolute; top:50%; left:50%; width:66px; height:66px; margin:-33px 0 0 -33px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, var(--gold-light), var(--gold) 60%, var(--gold-dim)); border:4px solid var(--ink);
+  display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-weight:900; font-size:24px; color:#1B1404; z-index:4; box-shadow:0 6px 16px rgba(0,0,0,.4);}
+.wheel-empty{color:var(--muted); font-size:13px; text-align:center; padding:40px;}
+
+.picked-banner{text-align:center; min-height:38px;}
+.picked-banner .who{font-family:var(--font-display); font-size:clamp(18px,3vw,24px); font-weight:700; color:var(--gold-light);}
+.picked-banner .sub{color:var(--text-dim); font-size:13px; margin-top:3px;}
+.wheel-actions{display:flex; gap:14px; flex-wrap:wrap; justify-content:center;}
+
+.roster-scoreboard{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:820px; margin:0 auto;}
+.score-chip{display:flex; align-items:center; gap:7px; background:var(--card); border:1px solid var(--border); border-radius:999px; padding:5px 12px 5px 5px; font-size:12.5px; font-weight:500;}
+.score-chip .avatar-dot{width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; color:#fff; font-family:var(--font-mono);}
+.score-chip b{font-family:var(--font-mono); color:var(--gold-light); font-size:13.5px;}
+.score-chip.answered-now{border-color:var(--gold); box-shadow:0 0 0 2px rgba(201,162,39,.25);}
+
+/* ---- Wheel screen: question preview card ---- */
+.wheel-qpreview{width:100%; max-width:660px; margin:0 auto; padding:12px 20px; text-align:left; border-top:3px solid var(--gold);}
+.wheel-qpreview .wqp-top{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap;}
+.wheel-qpreview .q-text{font-size:clamp(14.5px,1.8vw,17px); line-height:1.35;}
+.wheel-qpreview .wqp-opts{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:9px;}
+@media (max-width:560px){.wheel-qpreview .wqp-opts{grid-template-columns:1fr;}}
+.wqp-opt{display:flex; gap:8px; align-items:flex-start; padding:6px 11px; border-radius:10px; background:var(--ink-softer); border:1px solid var(--border); font-size:12px; font-weight:600; color:var(--text-dim); line-height:1.3;}
+.wqp-opt span.opt-letter{font-family:var(--font-mono); font-size:10.5px; width:18px; height:18px; border-radius:50%; background:var(--card); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--muted); font-weight:700;}
+.wqp-tf{display:flex; gap:10px; margin-top:12px;}
+.wqp-tf span{flex:1; text-align:center; padding:9px; border-radius:10px; background:var(--ink-softer); border:1px solid var(--border); font-family:var(--font-display); font-weight:700; font-size:14px; color:var(--text-dim);}
+.wqp-hint{margin-top:10px; font-size:12px; color:var(--muted); font-style:italic; line-height:1.45;}
+
+/* ---- Wheel spin energy state ---- */
+.wheel-wrap.spinning .wheel{box-shadow:0 0 0 3px var(--ink), 0 0 45px 8px rgba(201,162,39,.55), inset 0 0 30px rgba(0,0,0,.3); }
+.wheel-wrap.spinning .wheel-hub{animation:hubPulse .35s ease-in-out infinite;}
+@keyframes hubPulse{0%,100%{box-shadow:0 6px 16px rgba(0,0,0,.4), 0 0 0 0 rgba(232,199,102,.6);} 50%{box-shadow:0 6px 16px rgba(0,0,0,.4), 0 0 0 10px rgba(232,199,102,0);}}
+.beat-bars{display:flex; align-items:flex-end; justify-content:center; gap:3px; height:14px; margin-top:0; opacity:0; transition:opacity .2s;}
+.beat-bars.show{opacity:1;}
+.beat-bars span{width:4px; border-radius:2px; background:linear-gradient(180deg,var(--gold-light),var(--gold)); animation:beatBar .5s ease-in-out infinite;}
+.beat-bars span:nth-child(1){animation-delay:0s;height:6px;}
+.beat-bars span:nth-child(2){animation-delay:.1s;height:14px;}
+.beat-bars span:nth-child(3){animation-delay:.2s;height:9px;}
+.beat-bars span:nth-child(4){animation-delay:.3s;height:18px;}
+.beat-bars span:nth-child(5){animation-delay:.15s;height:11px;}
+@keyframes beatBar{0%,100%{transform:scaleY(.4);} 50%{transform:scaleY(1);}}
+
+/* ============================================================
+   4b. QUESTION NAVIGATOR DRAWER
+   ============================================================ */
+.nav-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.5); backdrop-filter:blur(2px); z-index:499; opacity:0; pointer-events:none; transition:opacity .25s ease;}
+.nav-backdrop.show{opacity:1; pointer-events:auto;}
+.nav-drawer{position:fixed; top:0; right:0; height:100%; width:min(360px,88vw); background:var(--ink-soft); border-left:1px solid var(--border);
+  z-index:500; transform:translateX(100%); transition:transform .3s cubic-bezier(.2,.8,.2,1); display:flex; flex-direction:column; box-shadow:-24px 0 60px -20px rgba(0,0,0,.6);}
+.nav-drawer.show{transform:translateX(0);}
+.nav-drawer-head{display:flex; align-items:center; justify-content:space-between; padding:20px 22px; border-bottom:1px solid var(--border);}
+.nav-drawer-head h3{font-size:16px;}
+.nav-drawer-head .hint-txt{color:var(--muted); font-size:12px; margin-top:4px;}
+.nav-drawer-list{flex:1; overflow-y:auto; padding:14px;}
+.nav-q-row{display:flex; align-items:center; gap:11px; padding:13px 13px; border-radius:12px; border:1px solid transparent; margin-bottom:7px; text-align:left; width:100%; background:transparent; color:var(--text);}
+.nav-q-row:hover{background:var(--card); border-color:var(--border);}
+.nav-q-row.current{border-color:var(--gold); background:rgba(201,162,39,.1);}
+.nav-q-num{width:26px; height:26px; border-radius:50%; background:var(--card); border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--muted); flex-shrink:0;}
+.nav-q-row.done .nav-q-num.correct{background:var(--teal); border-color:var(--teal); color:#fff;}
+.nav-q-row.done .nav-q-num.wrong{background:var(--rust); border-color:var(--rust); color:#fff;}
+.nav-q-row.done .nav-q-num.skipped{background:var(--muted); border-color:var(--muted); color:#fff;}
+.nav-q-row.current .nav-q-num{background:var(--gold); border-color:var(--gold); color:#1B1404;}
+.nav-q-body{flex:1; min-width:0;}
+.nav-q-snippet{font-size:13px; font-weight:600; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.nav-q-meta{font-size:11px; color:var(--muted); margin-top:4px; font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.04em;}
+.nav-drawer-foot{padding:14px 20px; border-top:1px solid var(--border); font-size:11px; color:var(--muted); text-align:center;}
+
+/* ---- Question preview modal ---- */
+.qpm-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:600; display:none; align-items:center; justify-content:center; padding:20px;}
+.qpm-backdrop.show{display:flex;}
+.qpm-card{max-width:520px; width:100%; padding:28px; max-height:82vh; overflow-y:auto; animation:fadeUp .3s ease;}
+.qpm-card .wqp-top{margin-bottom:8px;}
+.qpm-close{position:sticky; top:0; float:right; background:var(--card); border:1px solid var(--border); width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--text-dim); margin-left:10px;}
+.qpm-close:hover{color:var(--gold-light); border-color:var(--gold);}
+.qpm-status{margin-top:16px; padding:12px 14px; border-radius:10px; font-size:12.5px; background:var(--ink-softer); border:1px solid var(--border);}
+.qpm-status.correct{color:var(--teal-light); border-color:rgba(61,156,150,.4);}
+.qpm-status.wrong{color:var(--rust-light); border-color:rgba(206,107,75,.4);}
+
+/* ============================================================
+   5. QUESTION SCREEN
+   ============================================================ */
+.q-topline{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;}
+.q-tags{display:flex; gap:8px; align-items:center;}
+.turn-banner{display:flex; align-items:center; gap:14px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-md); padding:10px 16px; margin-bottom:12px;}
+.turn-banner .avatar-dot{width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:#fff; font-family:var(--font-mono); flex-shrink:0;}
+.turn-banner .tb-name{font-weight:700; font-size:15px;}
+.turn-banner .tb-lbl{font-size:11px; color:var(--muted); font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.06em; margin-bottom:1px;}
+
+.timer-track{height:6px; border-radius:999px; background:var(--ink-softer); overflow:hidden; margin-bottom:14px;}
+.timer-fill{height:100%; background:linear-gradient(90deg,var(--teal-light),var(--gold)); width:100%; transition:width 1s linear, background .3s;}
+.timer-fill.warn{background:linear-gradient(90deg,var(--gold),var(--rust));}
+
+.q-card{padding:22px 26px 20px;}
+.q-icon{width:36px; height:36px; margin-bottom:8px;}
+.q-text{font-family:var(--font-display); font-size:clamp(18px,2.3vw,23px); font-weight:600; line-height:1.35;}
+
+.opts-mcq{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px;}
+@media (max-width:560px){.opts-mcq{grid-template-columns:1fr;}}
+.opt-btn{text-align:left; background:var(--ink-softer); border:1.5px solid var(--border); border-radius:var(--radius-md);
+  padding:12px 16px; font-size:14px; font-weight:600; color:var(--text); display:flex; gap:12px; align-items:flex-start; transition:all .16s; min-height:46px; line-height:1.35;}
+.opt-btn .opt-letter{font-family:var(--font-mono); font-size:11.5px; width:24px; height:24px; border-radius:50%; background:var(--card); border:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--muted); font-weight:700;}
+.opt-btn:hover:not(:disabled){border-color:var(--gold); transform:translateY(-1px);}
+.opt-btn:disabled{opacity:.45; cursor:default;}
+.opt-btn.selected{border-color:var(--gold); background:rgba(201,162,39,.1);}
+.opt-btn.selected .opt-letter{background:var(--gold); color:#1B1404; border-color:var(--gold);}
+.opt-btn.correct-mark{border-color:var(--teal) !important; background:rgba(31,111,107,.22) !important; opacity:1 !important;}
+.opt-btn.correct-mark .opt-letter{background:var(--teal); color:#fff; border-color:var(--teal);}
+.opt-btn.wrong-mark{border-color:var(--rust) !important; background:rgba(181,70,47,.22) !important; opacity:1 !important;}
+.opt-btn.wrong-mark .opt-letter{background:var(--rust); color:#fff; border-color:var(--rust);}
+.opt-btn.hidden-5050{visibility:hidden;}
+@keyframes correctPop{0%{transform:scale(1);} 35%{transform:scale(1.035);} 100%{transform:scale(1);}}
+.opt-btn.correct-mark, .tf-btn.correct-mark{animation:correctPop .4s ease;}
+
+.opts-tf{display:flex; gap:14px; margin-top:16px;}
+.tf-btn{flex:1; padding:16px 10px; min-height:52px; border-radius:var(--radius-md); border:1.5px solid var(--border); background:var(--ink-softer);
+  font-family:var(--font-display); font-size:19px; font-weight:700; color:var(--text); transition:all .16s;}
+.tf-btn.tf-true:hover:not(:disabled){border-color:var(--teal-light); color:var(--teal-light);}
+.tf-btn.tf-false:hover:not(:disabled){border-color:var(--rust-light); color:var(--rust-light);}
+.tf-btn:disabled{opacity:.45;}
+.tf-btn.selected{border-color:var(--gold); color:var(--gold-light); background:rgba(201,162,39,.1);}
+.tf-btn.correct-mark{border-color:var(--teal) !important; background:rgba(31,111,107,.24) !important; color:var(--teal-light) !important; opacity:1 !important;}
+.tf-btn.wrong-mark{border-color:var(--rust) !important; background:rgba(181,70,47,.24) !important; color:var(--rust-light) !important; opacity:1 !important;}
+
+.opts-numeric{display:flex; gap:12px; margin-top:16px; align-items:center; flex-wrap:wrap;}
+.opts-numeric .num-prefix{font-family:var(--font-mono); font-size:16px; color:var(--gold-light); font-weight:700;}
+.opts-numeric input{flex:1; min-width:160px; padding:14px 16px; border-radius:var(--radius-md); border:1.5px solid var(--border);
+  background:var(--ink-softer); color:var(--text); font-size:18px; font-family:var(--font-mono); font-weight:700; transition:all .16s;}
+.opts-numeric input:focus{border-color:var(--gold);}
+.opts-numeric input:disabled{opacity:.7;}
+.opts-numeric input.correct-mark{border-color:var(--teal) !important; background:rgba(31,111,107,.16) !important; color:var(--teal-light) !important; opacity:1 !important;}
+.opts-numeric input.wrong-mark{border-color:var(--rust) !important; background:rgba(181,70,47,.16) !important; color:var(--rust-light) !important; opacity:1 !important;}
+
+.lifelines{display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border);}
+.ll-btn{position:relative; display:flex; flex-direction:column; align-items:center; gap:5px; background:var(--card); border:1.5px solid var(--border);
+  border-radius:var(--radius-md); padding:10px 14px; min-width:86px; min-height:58px; font-size:10.5px; font-weight:700; color:var(--text-dim);
+  text-transform:uppercase; letter-spacing:.03em; transition:all .16s;}
+.ll-btn svg{width:21px; height:21px; color:var(--gold-light);}
+.ll-btn:hover:not(:disabled){border-color:var(--gold); color:var(--text); transform:translateY(-2px);}
+.ll-btn:disabled{opacity:.4;}
+.ll-btn:disabled svg{color:var(--muted);}
+.ll-btn.pass-btn svg{color:var(--rust-light);}
+
+.helper-pop{margin-top:12px; padding:12px 15px; border-radius:var(--radius-md); background:var(--ink-softer); border:1px solid var(--border);
+  font-size:13px; color:var(--text-dim); display:flex; gap:10px; align-items:flex-start; animation:fadeUp .3s ease; line-height:1.5;}
+.helper-pop svg{width:18px; height:18px; flex-shrink:0; color:var(--gold-light); margin-top:1px;}
+.poll-bars{margin-top:8px; display:flex; flex-direction:column; gap:6px;}
+.poll-row{display:flex; align-items:center; gap:8px; font-size:11px;}
+.poll-row .plabel{width:22px; font-family:var(--font-mono); flex-shrink:0; color:var(--muted);}
+.poll-row .ptrack{flex:1; height:8px; border-radius:999px; background:var(--ink-soft); overflow:hidden;}
+.poll-row .pfill{height:100%; background:linear-gradient(90deg,var(--teal-light),var(--teal));}
+.poll-row .pct{width:34px; text-align:right; font-family:var(--font-mono); color:var(--text-dim);}
+
+.submit-row{margin-top:14px; display:flex; justify-content:flex-end;}
+
+.feedback-banner{margin-top:14px; padding:16px 20px; border-radius:var(--radius-md); display:none; animation:fadeUp .35s ease;}
+.feedback-banner.show{display:block;}
+.feedback-banner.correct{background:rgba(31,111,107,.18); border:1.5px solid rgba(61,156,150,.5);}
+.feedback-banner.wrong{background:rgba(181,70,47,.18); border:1.5px solid rgba(206,107,75,.5);}
+.feedback-banner .fb-head{display:flex; align-items:center; gap:10px; font-family:var(--font-display); font-size:18px; font-weight:700;}
+.feedback-banner.correct .fb-head{color:var(--teal-light);}
+.feedback-banner.wrong .fb-head{color:var(--rust-light);}
+.feedback-banner svg{width:22px; height:22px; flex-shrink:0;}
+.feedback-banner .fb-explain{margin-top:7px; font-size:13.5px; color:var(--text-dim); line-height:1.55;}
+.feedback-banner .fb-points{margin-top:9px; font-family:var(--font-mono); font-size:13px; color:var(--gold-light); font-weight:600;}
+.next-row{margin-top:14px; display:flex; justify-content:flex-end;}
+
+/* ============================================================
+   6. SUMMARY SCREEN
+   ============================================================ */
+.summary-hero{text-align:center; padding:32px 20px 8px;}
+.summary-hero .trophy-big{width:64px; height:64px; margin:0 auto 16px;}
+.summary-hero h2{font-size:clamp(26px,4vw,36px); font-weight:700;}
+.summary-hero p{color:var(--text-dim); margin-top:9px; font-size:14.5px;}
+
+.stat-row{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:28px 0;}
+@media (max-width:700px){.stat-row{grid-template-columns:repeat(2,1fr);}}
+.stat-box{padding:20px 16px; text-align:center;}
+.stat-box .num{font-family:var(--font-mono); font-size:26px; font-weight:700; color:var(--gold-light);}
+.stat-box .lbl{font-size:11.5px; color:var(--muted); margin-top:6px; text-transform:uppercase; letter-spacing:.05em; font-weight:600;}
+
+.leaderboard{padding:24px 24px 14px; margin-bottom:24px;}
+.leaderboard h3{font-size:17px; margin-bottom:16px;}
+.lb-row{display:flex; align-items:center; gap:13px; padding:13px 4px; border-bottom:1px solid var(--border);}
+.lb-row:last-child{border-bottom:none;}
+.lb-rank{width:28px; font-family:var(--font-mono); font-weight:800; color:var(--muted); text-align:center; font-size:14px;}
+.lb-row.rank-1 .lb-rank{color:var(--gold-light); font-size:17px;}
+.lb-row.rank-2 .lb-rank{color:#C9CBD6;}
+html[data-theme="light"] .lb-row.rank-2 .lb-rank{color:#6B6B78;}
+.lb-row.rank-3 .lb-rank{color:var(--rust-light);}
+.lb-name{flex:1; font-weight:700; font-size:14.5px;}
+.lb-meta{font-family:var(--font-mono); font-size:11.5px; color:var(--muted);}
+.lb-score{font-family:var(--font-mono); font-weight:700; color:var(--gold-light); font-size:16px;}
+
+.log-table-wrap{overflow-x:auto; padding:24px;}
+.log-table-wrap h3{font-size:17px; margin-bottom:16px;}
+table.log-table{width:100%; border-collapse:collapse; font-size:13px;}
+table.log-table th{text-align:left; font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:10px 12px; border-bottom:1.5px solid var(--border); font-weight:700;}
+table.log-table td{padding:12px; border-bottom:1px solid var(--border); vertical-align:top;}
+table.log-table tr:last-child td{border-bottom:none;}
+table.log-table tbody tr:hover{background:var(--card);}
+.result-pill{font-family:var(--font-mono); font-size:10.5px; padding:4px 10px; border-radius:999px; font-weight:700; display:inline-block;}
+.result-pill.correct{background:rgba(31,111,107,.24); color:var(--teal-light);}
+.result-pill.wrong{background:rgba(181,70,47,.24); color:var(--rust-light);}
+.result-pill.skipped{background:rgba(126,134,155,.22); color:var(--text-dim);}
+
+.summary-actions{display:flex; gap:13px; flex-wrap:wrap; justify-content:center; margin-top:26px;}
+
+/* ============================================================
+   7. TOAST / MISC
+   ============================================================ */
+.toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink-soft); border:1.5px solid var(--gold);
+  color:var(--text); padding:13px 22px; border-radius:999px; font-size:13.5px; font-weight:600; box-shadow:var(--shadow); z-index:400; opacity:0; pointer-events:none; transition:all .35s ease;}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+#confettiCanvas{position:fixed; inset:0; pointer-events:none; z-index:300;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" fill="url(#gg)" stroke="#C9A227" stroke-width="2"/>
+      <text x="20" y="27" text-anchor="middle" font-family="Fraunces, serif" font-weight="900" font-size="19" fill="#1B1404">₱</text>
+      <defs><radialGradient id="gg" cx="35%" cy="30%"><stop offset="0%" stop-color="#E8C766"/><stop offset="100%" stop-color="#C9A227"/></radialGradient></defs>
+    </svg>
+    <div class="brand-text"><h1>₱eso Vault</h1><span>Growth &amp; Decay Challenge</span></div>
+  </div>
+  <div class="topbar-right">
+    <span class="round-pill" id="roundPill">Round 0/0</span>
+    <button class="icon-btn" id="navToggleBtn" title="Question navigator" aria-label="Open question navigator" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+    </button>
+    <button class="icon-btn" id="themeToggle" title="Toggle light/dark" aria-label="Toggle theme">
+      <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <button class="icon-btn" id="resetGameBtn" title="Reset game" aria-label="Reset game">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+    </button>
+  </div>
+</div>
+
+<main>
+
+  <!-- ================= SCREEN: SETUP ================= -->
+  <section class="screen active" id="screen-setup">
+    <div class="hero-setup">
+      <div>
+        <p class="eyebrow">Grade 10 STE · Money as an Exponential Function</p>
+        <h2>Same peso.<br>Same rate.<br><em>Wildly</em> different fates.</h2>
+        <p class="hero-sub">A game-show review of compound interest and depreciation. Spin the wheel to call a name, answer before time runs out, and use lifelines when the numbers get tricky.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 320 260">
+          <defs>
+            <linearGradient id="growthGrad" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="#1F6F6B" stop-opacity="0.05"/><stop offset="100%" stop-color="#3D9C96" stop-opacity="0.5"/>
+            </linearGradient>
+            <linearGradient id="decayGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#B5462F" stop-opacity="0.5"/><stop offset="100%" stop-color="#B5462F" stop-opacity="0.03"/>
+            </linearGradient>
+          </defs>
+          <line x1="20" y1="230" x2="300" y2="230" stroke="var(--border)" stroke-width="1.5"/>
+          <path d="M20 230 C 90 226, 160 215, 200 170 C 235 130, 250 70, 260 28" fill="none" stroke="#3D9C96" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M20 230 C 90 226, 160 215, 200 170 C 235 130, 250 70, 260 28 L 260 230 L 20 230 Z" fill="url(#growthGrad)"/>
+          <path d="M20 60 C 80 78, 140 120, 190 165 C 230 200, 260 218, 290 226" fill="none" stroke="#CE6B4B" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 9" stroke-linejoin="round"/>
+          <circle cx="260" cy="28" r="6.5" fill="#E8C766" stroke="#1B1404" stroke-width="1.5"/>
+          <circle cx="290" cy="226" r="6.5" fill="#CE6B4B" stroke="#1B1404" stroke-width="1.5"/>
+          <text x="215" y="20" font-family="IBM Plex Mono, monospace" font-size="10" fill="#E8C766" font-weight="700">GROWTH</text>
+          <text x="220" y="245" font-family="IBM Plex Mono, monospace" font-size="10" fill="#CE6B4B" font-weight="700">DECAY</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="setup-grid">
+      <div class="card panel">
+        <h3>Build your class roster</h3>
+        <p class="hint-txt">Type a name and press Enter (or tap Add). You need at least 2 students to spin.</p>
+        <div class="roster-input-row">
+          <input type="text" id="nameInput" placeholder="e.g. Juan Dela Cruz" maxlength="32" autocomplete="off">
+          <button class="btn btn-gold" id="addNameBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Add
+          </button>
+        </div>
+        <div class="chip-list" id="chipList"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-ghost" id="sampleClassBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Load sample class
+          </button>
+          <button class="btn btn-ghost" id="clearRosterBtn">Clear all</button>
+        </div>
+      </div>
+
+      <div class="card panel">
+        <h3>Game settings</h3>
+        <p class="hint-txt">Tune the round before you start.</p>
+        <div class="opt-row">
+          <label>Question set</label>
+          <select id="questionSetSelect">
+            <option value="mixed">Mixed formats (16)</option>
+            <option value="mcq24">Multiple choice only — Set A (24)</option>
+            <option value="mcq25">Multiple choice only — Set B (25)</option>
+          </select>
+        </div>
+        <div class="opt-row">
+          <label>Number of questions</label>
+          <select id="questionCountSelect"></select>
+        </div>
+        <div class="opt-row">
+          <label>Answer time per question</label>
+          <select id="timeLimitSelect">
+            <option value="30">30 seconds</option>
+            <option value="45" selected>45 seconds</option>
+            <option value="60">60 seconds</option>
+            <option value="0">No timer</option>
+          </select>
+        </div>
+        <div class="opt-row">
+          <label>Give everyone a turn before repeats</label>
+          <div class="switch"><input type="checkbox" id="avoidRepeatsCheck" checked><span class="knob"></span></div>
+        </div>
+        <div class="opt-row">
+          <label>Sound effects</label>
+          <div class="switch"><input type="checkbox" id="soundCheck" checked><span class="knob"></span></div>
+        </div>
+        <div class="qbank-preview" id="qbankPreview">
+          <span class="tag tag-growth">Growth</span><span class="tag tag-decay">Decay</span><span class="tag tag-concept">Concept</span>
+          <span class="tag" style="color:var(--text-dim);">Multiple Choice</span><span class="tag" style="color:var(--text-dim);">True/False</span><span class="tag" style="color:var(--text-dim);">Numeric</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="margin-top:24px; text-align:center;">
+      <button class="btn btn-gold" id="startGameBtn" style="padding:16px 34px; font-size:15px;" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start the Challenge
+      </button>
+      <p id="startHint" style="margin-top:10px; font-size:12px; color:var(--muted);">Add at least 2 students to begin.</p>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN: WHEEL ================= -->
+  <section class="screen" id="screen-wheel">
+    <div class="progress-dots" id="progressDots"></div>
+    <p style="text-align:center; color:var(--text-dim); font-size:13px; margin-bottom:6px;">Here's the question — read it, then spin to see who answers</p>
+
+    <div class="card wheel-qpreview" id="wheelQPreview"></div>
+
+    <div class="wheel-stage">
+      <div class="wheel-wrap" id="wheelWrap">
+        <div class="wheel-pointer" aria-hidden="true"></div>
+        <div class="wheel" id="wheelDial">
+          <div class="wheel-labels" id="wheelLabels"></div>
+        </div>
+        <div class="wheel-hub" aria-hidden="true">₱</div>
+      </div>
+      <div class="beat-bars" id="beatBars"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="picked-banner" id="pickedBanner" aria-live="polite">
+        <p class="sub">Tap spin to call a name</p>
+      </div>
+      <div class="wheel-actions">
+        <button class="btn btn-gold" id="spinBtn" style="padding:15px 30px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-3.5-7.1"/><path d="M21 3v6h-6"/></svg>
+          Spin the Wheel
+        </button>
+        <button class="btn btn-teal" id="goToQuestionBtn" style="padding:15px 30px; display:none;">
+          Ask the Question
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="roster-scoreboard" id="wheelScoreboard"></div>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN: QUESTION ================= -->
+  <section class="screen" id="screen-question">
+    <div class="progress-dots" id="progressDots2"></div>
+    <div class="turn-banner">
+      <div class="avatar-dot" id="turnAvatar">?</div>
+      <div>
+        <div class="tb-lbl">Answering now</div>
+        <div class="tb-name" id="turnName">—</div>
+      </div>
+    </div>
+    <div class="timer-track" id="timerTrack"><div class="timer-fill" id="timerFill"></div></div>
+
+    <div class="card q-card">
+      <div class="q-topline">
+        <div class="q-tags">
+          <span class="tag" id="qCatTag">Growth</span>
+          <span class="tag" style="color:var(--text-dim);" id="qTypeTag">Multiple Choice</span>
+        </div>
+        <span class="mono" style="font-size:12px; color:var(--muted);" id="qCounter">Question 1 of 10</span>
+      </div>
+      <div id="qIconWrap"></div>
+      <p class="q-text" id="qText">Loading question…</p>
+
+      <div id="answerArea"></div>
+
+      <div class="lifelines" id="lifelinePanel"></div>
+      <div id="helperPop"></div>
+
+      <div class="submit-row" id="submitRow" style="display:none;">
+        <button class="btn btn-gold" id="submitAnswerBtn">Lock In Answer</button>
+      </div>
+
+      <div class="feedback-banner" id="feedbackBanner" aria-live="polite">
+        <div class="fb-head" id="fbHead"></div>
+        <p class="fb-explain" id="fbExplain"></p>
+        <p class="fb-points" id="fbPoints"></p>
+      </div>
+
+      <div class="next-row" id="nextRow" style="display:none;">
+        <button class="btn btn-teal" id="nextQuestionBtn">
+          Continue
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN: SUMMARY ================= -->
+  <section class="screen" id="screen-summary">
+    <div class="summary-hero">
+      <svg class="trophy-big" viewBox="0 0 24 24" fill="none" stroke="#E8C766" stroke-width="1.6"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4z"/><path d="M7 5H4a1 1 0 0 0-1 1 5 5 0 0 0 4 4.9M17 5h3a1 1 0 0 1 1 1 5 5 0 0 1-4 4.9"/></svg>
+      <h2>Challenge Complete!</h2>
+      <p id="summarySub">Here's how the class did.</p>
+    </div>
+
+    <div class="stat-row">
+      <div class="card stat-box"><div class="num" id="statAccuracy">0%</div><div class="lbl">Class Accuracy</div></div>
+      <div class="card stat-box"><div class="num" id="statCorrect">0</div><div class="lbl">Correct Answers</div></div>
+      <div class="card stat-box"><div class="num" id="statLifelines">0</div><div class="lbl">Lifelines Used</div></div>
+      <div class="card stat-box"><div class="num" id="statSkipped">0</div><div class="lbl">Skipped</div></div>
+    </div>
+
+    <div class="card leaderboard">
+      <h3>🏆 Leaderboard</h3>
+      <div id="leaderboardList"></div>
+    </div>
+
+    <div class="card log-table-wrap">
+      <h3>Question Log</h3>
+      <table class="log-table">
+        <thead><tr><th>#</th><th>Question</th><th>Student</th><th>Answer Given</th><th>Result</th><th>Lifelines</th></tr></thead>
+        <tbody id="logTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="summary-actions">
+      <button class="btn btn-gold" id="playAgainBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+        Play Again (same class)
+      </button>
+      <button class="btn btn-outline" id="exportCsvBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export Results (CSV)
+      </button>
+      <button class="btn btn-ghost" id="newClassBtn">New Class</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="nav-backdrop" id="navBackdrop"></div>
+<aside class="nav-drawer" id="navDrawer" aria-label="Question navigator">
+  <div class="nav-drawer-head">
+    <div>
+      <h3>Question Navigator</h3>
+      <p class="hint-txt">Browse the round at a glance</p>
+    </div>
+    <button class="icon-btn" id="navCloseBtn" aria-label="Close navigator">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="nav-drawer-list" id="navDrawerList"></div>
+  <div class="nav-drawer-foot">Tap any question to preview it</div>
+</aside>
+
+<div class="qpm-backdrop" id="qpmBackdrop">
+  <div class="card qpm-card" id="qpmCard"></div>
+</div>
+
+<canvas id="confettiCanvas"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ==========================================================================
+   1. QUESTION BANK
+   ========================================================================== */
+const QUESTION_BANK = [
+  { id:'q1', type:'mcq', category:'Concept',
+    q:'Which formula models compound interest earned annually, where P is principal, r is the annual rate, and t is time in years?',
+    options:['A = P + rt','A = P(1 + r)^t','A = P(1 − r)^t','A = P · r · t'], correct:1,
+    explain:'Compound interest re-applies the rate to the growing total each period, so the amount follows A = P(1 + r)^t.',
+    hint:'Look for the option where t sits in the exponent, not multiplied out front.' },
+  { id:'q2', type:'mcq', category:'Concept',
+    q:'Which formula models depreciation using the declining-balance method?',
+    options:['A = P(1 + r)^t','A = P − rt','A = P(1 − r)^t','A = P / r^t'], correct:2,
+    explain:'Depreciation keeps only (1 − r) of the value each period, so A = P(1 − r)^t.',
+    hint:'Depreciation is the "twin" of compound interest — same shape, opposite sign inside the parentheses.' },
+  { id:'q3', type:'numeric', category:'Growth',
+    q:'₱12,000 is invested at 5% interest per year, compounded annually. What is the amount after 3 years? (nearest peso)',
+    answer:13891, tolerance:15, unit:'₱',
+    explain:'A = 12000(1.05)³ = 12000 × 1.157625 ≈ ₱13,891.',
+    hint:'Multiply 12,000 by 1.05, three times in a row.' },
+  { id:'q4', type:'numeric', category:'Decay',
+    q:'A phone worth ₱30,000 depreciates 25% per year. What is its value after 2 years?',
+    answer:16875, tolerance:15, unit:'₱',
+    explain:'A = 30000(0.75)² = 30000 × 0.5625 = ₱16,875.',
+    hint:'Each year, the phone keeps 75% of last year\'s value.' },
+  { id:'q5', type:'mcq', category:'Concept',
+    q:'In the formula A = P(1 + r/n)^(nt), what does n represent?',
+    options:['The number of years invested','The stated interest rate','The compounding periods per year','The starting principal amount'], correct:2,
+    explain:'n is how many times per year the interest compounds — for example, 12 for monthly compounding.',
+    hint:'Think about how many times a year interest gets added.' },
+  { id:'q6', type:'tf', category:'Concept',
+    q:'True or False: Exponential growth is called "exponential" because the time variable sits in the exponent, causing growth to accelerate over time.',
+    correct:true,
+    explain:'Correct — because t appears as an exponent, each period multiplies rather than adds, so growth speeds up rather than staying constant.',
+    hint:'Think about where the letter t is written in A = P(1+r)^t.' },
+  { id:'q7', type:'numeric', category:'Decay',
+    q:'A motorbike depreciates from ₱120,000 to ₱86,640 in 2 years under compound depreciation. What is the annual depreciation rate, as a percent?',
+    answer:15, tolerance:1.5, unit:'%',
+    explain:'(1 − r)² = 86640 ÷ 120000 = 0.722 → 1 − r ≈ 0.85 → r ≈ 15%.',
+    hint:'Divide the new value by the old value, then take a square root.' },
+  { id:'q8', type:'tf', category:'Concept',
+    q:'True or False: Given the same nominal rate and time, compounding less frequently (e.g., annually instead of monthly) always earns MORE interest than compounding more frequently.',
+    correct:false,
+    explain:'False — more frequent compounding applies the rate to a growing base more often, so it produces a slightly larger final amount, not a smaller one.',
+    hint:'More "touches" per year means interest starts earning its own interest sooner.' },
+  { id:'q9', type:'numeric', category:'Growth',
+    q:'₱40,000 is invested at 6% per year, compounded semi-annually, for 2 years. What is the total amount? (nearest peso)',
+    answer:45020, tolerance:15, unit:'₱',
+    explain:'A = 40000(1 + 0.06/2)^(2×2) = 40000(1.03)⁴ = 40000 × 1.12550881 ≈ ₱45,020.',
+    hint:'Half the rate, double the number of periods: use 3% per period for 4 periods.' },
+  { id:'q10', type:'numeric', category:'Decay',
+    q:'A laptop bought for ₱52,000 is worth ₱26,624 after 3 years of steady annual depreciation. Roughly what percent did it lose each year?',
+    answer:20, tolerance:2, unit:'%',
+    explain:'(1 − r)³ = 26624 ÷ 52000 = 0.512 → 1 − r = 0.8 → r = 20%.',
+    hint:'0.8 cubed is exactly 0.512 — work backward from there.' },
+  { id:'q11', type:'mcq', category:'Concept',
+    q:'Over a long period, given the same principal and rate, which produces the larger final amount?',
+    options:['Simple interest','Compound interest','They are always exactly equal','It depends only on the currency used'], correct:1,
+    explain:'Compound interest earns interest on previously earned interest, so it eventually outpaces simple interest.',
+    hint:'One of these two lines is straight, and one curves upward.' },
+  { id:'q12', type:'mcq', category:'Concept',
+    q:"In compound interest, each period's interest is calculated based on:",
+    options:['Only the original principal','The principal plus interest earned so far','A fixed peso amount set at the start','The interest rate multiplied by itself'], correct:1,
+    explain:'That is the defining feature of compounding — interest earns interest on top of interest.',
+    hint:'"Compound" literally means "building on what came before."' },
+  { id:'q13', type:'numeric', category:'Growth',
+    q:'Find the SIMPLE interest for P = ₱8,000, r = 5% per year, t = 4 years.',
+    answer:1600, tolerance:10, unit:'₱',
+    explain:'SI = 8000 × 0.05 × 4 = ₱1,600.',
+    hint:'Simple interest is just principal × rate × time — no exponent involved.' },
+  { id:'q14', type:'numeric', category:'Growth',
+    q:'Find the COMPOUND amount for P = ₱8,000, r = 5% per year, t = 4 years, compounded annually. (nearest peso)',
+    answer:9724, tolerance:10, unit:'₱',
+    explain:'A = 8000(1.05)⁴ ≈ ₱9,724.',
+    hint:'Multiply 8,000 by 1.05 four times in a row.' },
+  { id:'q15', type:'tf', category:'Concept',
+    q:'True or False: A graph of simple interest amount versus time is best described as a straight line.',
+    correct:true,
+    explain:'True — simple interest adds the same peso amount each year, which produces a straight, linear line.',
+    hint:'Does the growth happen at a constant rate, or does it accelerate?' },
+  { id:'q16', type:'tf', category:'Concept',
+    q:'True or False: A graph of compound interest amount versus time eventually flattens out to zero growth.',
+    correct:false,
+    explain:'False — because interest keeps earning interest, the curve keeps bending upward more steeply; it never flattens.',
+    hint:'Think about what "accelerating growth" looks like on a graph.' },
+];
+
+/* ==========================================================================
+   1b. QUESTION BANK — MULTIPLE CHOICE ONLY (24 questions)
+   Every item is type:'mcq'. Correct answers and distractors below have been
+   independently recomputed and verified; distractors are built from the
+   most common real student errors (simple-interest confusion, wrong period
+   count, straight-line depreciation, mis-applied rate) so they are
+   plausible rather than arbitrary. Option order is reshuffled per-session
+   by buildSessionQuestion(), so the key is never pinned to one letter.
+   ========================================================================== */
+const QUESTION_BANK_MCQ24 = [
+  // ---- GROWTH (8) ----
+  { id:'m1', type:'mcq', category:'Growth',
+    q:'₱15,000 is invested at 4% per year, compounded annually. What is the amount after 5 years? (nearest peso)',
+    options:['₱18,250','₱18,000','₱17,548','₱18,980'], correct:0,
+    explain:'A = 15000(1.04)⁵ = 15000 × 1.21665 ≈ ₱18,250. (₱18,000 is the simple-interest trap; the others come from using t = 4 or t = 6.)',
+    hint:'Multiply 15,000 by 1.04, five times in a row.' },
+  { id:'m2', type:'mcq', category:'Growth',
+    q:'₱25,000 is invested at 3.5% per year, compounded annually, for 6 years. What is the amount? (nearest peso)',
+    options:['₱30,731','₱30,250','₱29,692','₱31,807'], correct:0,
+    explain:'A = 25000(1.035)⁶ ≈ ₱30,731. ₱30,250 is the simple-interest result; ₱29,692 and ₱31,807 come from using 5 or 7 years instead of 6.',
+    hint:'Multiply 25,000 by 1.035, six times in a row — track each year carefully.' },
+  { id:'m3', type:'mcq', category:'Growth',
+    q:'What is the SIMPLE interest on ₱18,000 at 6% per year for 3.5 years?',
+    options:['₱3,780','₱3,240','₱4,320','₱3,150'], correct:0,
+    explain:'SI = 18000 × 0.06 × 3.5 = ₱3,780. The distractors use 3, 4, or 5% instead of the correct rate and time.',
+    hint:'Simple interest is principal × rate × time — no exponent needed.' },
+  { id:'m4', type:'mcq', category:'Growth',
+    q:'Using the Rule of 72, about how many years does it take an investment to double at 8% annual compound interest?',
+    options:['9 years','12 years','6 years','15 years'], correct:0,
+    explain:'Rule of 72: 72 ÷ 8 = 9 years. It\'s a quick estimate, not an exact formula, but it\'s very close for typical rates.',
+    hint:'Divide 72 by the interest rate (as a whole number, not a decimal).' },
+  { id:'m5', type:'mcq', category:'Growth',
+    q:'₱50,000 is invested at 5% per year, compounded quarterly, for 1 year. What is the amount? (nearest peso)',
+    options:['₱52,547','₱52,531','₱52,500','₱60,775'], correct:0,
+    explain:'A = 50000(1 + 0.05/4)^4 = 50000(1.0125)⁴ ≈ ₱52,547. ₱60,775 comes from forgetting to divide the rate by 4 before compounding.',
+    hint:'Divide the rate by 4 for the period rate, and use 4 periods for one year.' },
+  { id:'m6', type:'mcq', category:'Growth',
+    q:'₱10,000 grows to ₱14,693 after 5 years of annual compounding. What is the annual interest rate?',
+    options:['8%','7%','9%','10%'], correct:0,
+    explain:'(1 + r)⁵ = 14693/10000 = 1.4693 → 1 + r = 1.08 → r = 8%. Check: 10000(1.08)⁵ ≈ ₱14,693.',
+    hint:'Divide the final amount by the principal, then take the fifth root.' },
+  { id:'m7', type:'mcq', category:'Growth',
+    q:'Two accounts offer the same nominal annual rate, but one compounds monthly and the other compounds annually. Which statement is TRUE?',
+    options:[
+      'The monthly-compounding account earns a higher effective annual rate',
+      'The annually-compounding account always earns more overall',
+      'Both accounts always earn exactly the same amount',
+      'The compounding frequency has no effect on the final amount'
+    ], correct:0,
+    explain:'More frequent compounding lets interest start earning its own interest sooner, so the effective annual rate — and the final balance — ends up higher.',
+    hint:'Think about how many times per year the balance gets a "boost."' },
+  { id:'m8', type:'mcq', category:'Growth',
+    q:'A bacteria culture doubles every 3 hours. Starting with 500 bacteria, how many are there after 9 hours?',
+    options:['4,000','3,000','4,500','2,500'], correct:0,
+    explain:'9 ÷ 3 = 3 doublings: 500 × 2³ = 500 × 8 = 4,000.',
+    hint:'Figure out how many "doubling periods" fit into 9 hours first.' },
+
+  // ---- DECAY (8) ----
+  { id:'m9', type:'mcq', category:'Decay',
+    q:'A car worth ₱800,000 depreciates 12% per year under the declining-balance method. What is its value after 4 years? (nearest peso)',
+    options:['₱479,756','₱416,000','₱545,178','₱417,605'], correct:0,
+    explain:'A = 800000(0.88)⁴ ≈ ₱479,756. ₱416,000 is the straight-line-depreciation trap (12% × 4 = 48% flat loss), not compound decay.',
+    hint:'Multiply 800,000 by 0.88, four times in a row.' },
+  { id:'m10', type:'mcq', category:'Decay',
+    q:'A machine bought for ₱350,000 loses 20% of its remaining value each year. What is its value after 3 years? (nearest peso)',
+    options:['₱179,200','₱140,000','₱224,000','₱147,656'], correct:0,
+    explain:'A = 350000(0.80)³ = ₱179,200. ₱140,000 wrongly assumes a flat 20% loss of the original value each year (straight-line).',
+    hint:'Multiply 350,000 by 0.80, three times in a row.' },
+  { id:'m11', type:'mcq', category:'Decay',
+    q:"A property worth ₱1,200,000 falls to ₱972,000 after 2 years of steady annual depreciation. What is the annual depreciation rate?",
+    options:['10%','8%','12%','15%'], correct:0,
+    explain:'(1 − r)² = 972000/1200000 = 0.81 → 1 − r = 0.9 → r = 10%.',
+    hint:'Divide the new value by the old value, then take a square root.' },
+  { id:'m12', type:'mcq', category:'Decay',
+    q:'In declining-balance depreciation, what happens to the PESO AMOUNT lost each year (not the percentage)?',
+    options:[
+      'It shrinks each year, since the rate applies to a smaller balance',
+      'It stays exactly the same peso amount every year',
+      'It grows larger every year as the asset ages',
+      'It has no relationship to the asset\'s current value'
+    ], correct:0,
+    explain:'Because the rate is applied to a smaller balance each year, the actual peso amount of depreciation shrinks over time even though the percentage rate stays fixed.',
+    hint:'The rate stays the same, but what is it being applied to each year?' },
+  { id:'m13', type:'mcq', category:'Decay',
+    q:'A medication\'s concentration in the bloodstream is cut in half every 4 hours. Starting from a 320 mg dose, how much remains after 12 hours?',
+    options:['40 mg','80 mg','160 mg','20 mg'], correct:0,
+    explain:'12 ÷ 4 = 3 half-lives: 320 × (0.5)³ = 320 × 0.125 = 40 mg.',
+    hint:'Work out how many 4-hour half-life periods fit into 12 hours.' },
+  { id:'m14', type:'mcq', category:'Decay',
+    q:'Computer equipment worth ₱65,000 depreciates at 18% per year. What is its value after 2 years? (nearest peso)',
+    options:['₱43,706','₱41,600','₱53,300','₱46,963'], correct:0,
+    explain:'A = 65000(0.82)² = ₱43,706. ₱41,600 is the straight-line trap (18% × 2 = 36% flat loss); ₱53,300 mistakenly uses only 1 year.',
+    hint:'Multiply 65,000 by 0.82, two times in a row.' },
+  { id:'m15', type:'mcq', category:'Decay',
+    q:'A boat worth ₱45,000 depreciates to ₱28,800 after 2 years of compound depreciation. What is the annual depreciation rate?',
+    options:['20%','15%','25%','10%'], correct:0,
+    explain:'(1 − r)² = 28800/45000 = 0.64 → 1 − r = 0.8 → r = 20%.',
+    hint:'Divide the new value by the old value, then take a square root.' },
+  { id:'m16', type:'mcq', category:'Decay',
+    q:'Which formula correctly models declining-balance depreciation of an asset over t years, where P is the original value and r is the annual depreciation rate?',
+    options:['A = P(1 − r)^t','A = P(1 + r)^t','A = P − rt','A = P / (1 − r)^t'], correct:0,
+    explain:'Depreciation keeps only (1 − r) of the value each period, compounding downward, so A = P(1 − r)^t.',
+    hint:'Depreciation is the "twin" of the compound interest formula, with a minus sign inside the parentheses.' },
+
+  // ---- CONCEPT (8) ----
+  { id:'m17', type:'mcq', category:'Concept',
+    q:'What is the single defining feature that separates compound interest from simple interest?',
+    options:[
+      'It earns interest on previously earned interest, not just the principal',
+      'It only ever applies to loans, never to investments',
+      'It always yields a higher return than the alternative',
+      'It requires a compounding period of exactly one year'
+    ], correct:0,
+    explain:'That\'s the defining feature of compounding — each period\'s interest is calculated on the total so far, including earlier interest.',
+    hint:'"Compound" literally means "building on what came before."' },
+  { id:'m18', type:'mcq', category:'Concept',
+    q:'In A = P(1 + r)^t, a student accidentally enters r as 5 instead of 0.05 (forgetting to convert the percent). What happens to the calculated amount A?',
+    options:[
+      'It becomes wildly and unrealistically large',
+      'It becomes a large negative number',
+      'It stays exactly correct without any error',
+      'It becomes exactly zero every time'
+    ], correct:0,
+    explain:'With r = 5, the base becomes (1+5) = 6 instead of 1.05, so raising 6 to the power t explodes the result far beyond any realistic amount.',
+    hint:'Compare (1.05)^t with (6)^t for the same t.' },
+  { id:'m19', type:'mcq', category:'Concept',
+    q:'Which statement correctly contrasts the shapes of growth and decay curves over time?',
+    options:[
+      'Growth speeds up over time; decay slows down',
+      'Growth curves downward; decay curves upward',
+      'Both growth and decay are straight lines',
+      'Growth and decay produce identical curves'
+    ], correct:0,
+    explain:'Exponential growth accelerates upward as the base compounds; exponential decay flattens out as it approaches (but never quite reaches) zero.',
+    hint:'Picture money growing in a bank account versus a car\'s resale value over the years.' },
+  { id:'m20', type:'mcq', category:'Concept',
+    q:'Which real-life scenario is best modeled by exponential DECAY rather than exponential growth?',
+    options:[
+      'The resale value of a car over time',
+      'The balance of a long-term retirement investment',
+      'The population of a rapidly expanding city',
+      'The number of subscribers to a fast-growing app'
+    ], correct:0,
+    explain:'A car steadily loses value each year by a percentage of what remains — a classic declining-balance depreciation pattern.',
+    hint:'Which of these four things is losing value, not gaining it?' },
+  { id:'m21', type:'mcq', category:'Concept',
+    q:'In the depreciation formula A = P(1 − r)^t, which statement about r is TRUE?',
+    options:[
+      'It is a proper fraction, always between 0 and 1',
+      'It must always be greater than 1',
+      'It is only added to the principal at the very end',
+      'It has no upper or lower limit at all'
+    ], correct:0,
+    explain:'For depreciation to make sense, r must be a proper fraction (0 < r < 1) — a rate of 100% or more would mean losing all value instantly or going negative.',
+    hint:'What would happen to A if r were greater than 1?' },
+  { id:'m22', type:'mcq', category:'Concept',
+    q:'Two investments have the same principal and the same nominal annual rate, but one compounds monthly and the other compounds annually. After several years, which one has the higher amount?',
+    options:[
+      'The one compounded monthly',
+      'The one compounded annually',
+      'They will always be exactly equal',
+      'It depends only on the currency used'
+    ], correct:0,
+    explain:'Monthly compounding applies the rate to a growing balance 12 times a year instead of once, so interest starts earning its own interest sooner.',
+    hint:'More "touches" per year means interest starts compounding on itself earlier.' },
+  { id:'m23', type:'mcq', category:'Concept',
+    q:'When evaluating A = P(1 + r)^t by hand, what is the correct order of operations?',
+    options:[
+      'Add 1 and r first, raise the sum to power t, then multiply by P',
+      'Multiply P by r first, then add 1, then raise to power t',
+      'Raise P to the power t first, then add r to the result',
+      'Multiply r by t first, add 1, then raise everything to power P'
+    ], correct:0,
+    explain:'Parentheses come first: compute (1 + r), raise that to the power t, and only then multiply by P — standard order of operations.',
+    hint:'What\'s inside the parentheses always gets simplified before the exponent is applied.' },
+  { id:'m24', type:'mcq', category:'Concept',
+    q:'A financial advisor says an investment "grows exponentially." Which best explains what this means mathematically?',
+    options:[
+      'The amount added each period grows along with the base',
+      'The investment adds the exact same peso amount every period',
+      'The investment\'s growth rate decreases a little each period',
+      'The investment amount has nothing to do with time'
+    ], correct:0,
+    explain:'Exponential growth means each period\'s gain is a percentage of the current (growing) total, so the actual peso gains get larger and larger over time.',
+    hint:'Compare this to simple interest, where the same fixed peso amount is added every period.' },
+];
+
+/* ==========================================================================
+   1c. QUESTION BANK — MULTIPLE CHOICE ONLY, SET B (25 questions)
+   A second, fully independent MCQ-only set (different numbers and contexts
+   from Set A) so a class can replay without repeats. Every figure below was
+   recomputed and verified before writing; distractors again model the most
+   common real errors — straight-line vs. declining-balance mix-ups, wrong
+   period counts, forgetting to divide a nominal rate by the compounding
+   frequency, and simple-vs-compound confusion.
+   ========================================================================== */
+const QUESTION_BANK_MCQ25 = [
+  // ---- GROWTH (9) ----
+  { id:'n1', type:'mcq', category:'Growth',
+    q:'₱20,000 is invested at 4.5% per year, compounded annually, for 6 years. What is the amount? (nearest peso)',
+    options:['₱26,045','₱25,400','₱24,924','₱27,217'], correct:0,
+    explain:'A = 20000(1.045)⁶ ≈ ₱26,045. ₱25,400 is the simple-interest trap; ₱24,924 and ₱27,217 come from using 5 or 7 years instead of 6.',
+    hint:'Multiply 20,000 by 1.045, six times in a row.' },
+  { id:'n2', type:'mcq', category:'Growth',
+    q:'₱18,000 is invested at a nominal rate of 8% per year, compounded monthly, for 2 years. What is the amount? (nearest peso)',
+    options:['₱21,112','₱20,995','₱20,880','₱114,141'], correct:0,
+    explain:'A = 18000(1 + 0.08/12)^24 ≈ ₱21,112. ₱114,141 is what happens if you forget to divide the 8% rate by 12 before raising it to 24 periods.',
+    hint:'Divide the rate by 12 for the monthly rate, and use 24 total periods for 2 years.' },
+  { id:'n3', type:'mcq', category:'Growth',
+    q:'A community tree-planting project starts with 40,000 trees and grows the count by 3% per year (each surviving tree "reproduces" the population). About how many trees are there after 4 years?',
+    options:['45,020','43,709','46,794','44,800'], correct:0,
+    explain:'A = 40000(1.03)⁴ ≈ 45,020. ₱44,800 comes from treating the 3% as a fixed simple-growth amount instead of compounding it each year.',
+    hint:'Multiply 40,000 by 1.03, four times in a row.' },
+  { id:'n4', type:'mcq', category:'Growth',
+    q:'Using the Rule of 115 approximation (t ≈ 115 ÷ r) for TRIPLING an investment, about how many years does it take money to triple at 5% annual compound interest?',
+    options:['23 years','14 years','20 years','30 years'], correct:0,
+    explain:'115 ÷ 5 = 23 years. (The Rule of 72 estimates DOUBLING time, not tripling — using it here, 72÷5≈14, is a common mix-up.)',
+    hint:'Divide 115 by the interest rate, the same way the Rule of 72 works for doubling.' },
+  { id:'n5', type:'mcq', category:'Growth',
+    q:'Which compounding frequency produces the HIGHEST final amount, assuming the same nominal annual rate, principal, and time?',
+    options:['Monthly compounding','Annual compounding','Semi-annual compounding','They are always identical'], correct:0,
+    explain:'The more often interest compounds, the sooner it starts earning interest on itself, so monthly beats semi-annual, which beats annual.',
+    hint:'More compounding periods per year means interest starts "stacking" sooner.' },
+  { id:'n6', type:'mcq', category:'Growth',
+    q:'₱10,000 is invested for 5 years at 6% per year. About how much MORE does compound interest earn than simple interest over that time?',
+    options:['₱382','₱225','₱585','₱3,000'], correct:0,
+    explain:'Compound: 10000(1.06)⁵ ≈ ₱13,382. Simple: 10000 + (10000×0.06×5) = ₱13,000. Difference ≈ ₱382. (₱3,000 mistakes the total simple interest earned for the difference.)',
+    hint:'Compute both final amounts separately, then subtract.' },
+  { id:'n7', type:'mcq', category:'Growth',
+    q:'Which of these is the correct effective annual rate (EAR) formula for a nominal annual rate r compounded n times per year?',
+    options:['EAR = (1 + r/n)^n − 1','EAR = (1 + r)^n − 1','EAR = 1 + (r/n)^n','EAR = (1 + rn) − 1'], correct:0,
+    explain:'The nominal rate is first divided by n to get the period rate, compounded n times, then 1 is subtracted to isolate the rate itself.',
+    hint:'Think about how A = P(1+r/n)^(nt) is built, then set P = 1 and t = 1.' },
+  { id:'n8', type:'mcq', category:'Growth',
+    q:'If the number of years t in A = P(1 + r)^t is doubled while P and r stay fixed, what happens to A?',
+    options:[
+      'A grows by more than double',
+      'A exactly doubles in value',
+      'A stays exactly the same',
+      'A is cut down by half'
+    ], correct:0,
+    explain:'Because compounding is multiplicative, doubling t squares the growth factor (1+r)^t rather than doubling it — the amount grows by more than 2×.',
+    hint:'Try a small example: compare (1.05)² with (1.05)⁴ — is the second exactly double the first?' },
+  { id:'n9', type:'mcq', category:'Growth',
+    q:'A ₱9,500 fund grows to ₱13,110 in exactly 4 years under annual compounding. Which is closest to the annual growth rate?',
+    options:['8%','6%','10%','12%'], correct:0,
+    explain:'(1 + r)⁴ = 13110/9500 ≈ 1.3800 → 1 + r ≈ 1.0838 → r ≈ 8%. Check: 9500(1.08)⁴ ≈ ₱12,925, the closest match among the choices.',
+    hint:'Divide the final amount by the principal, then take the fourth root.' },
+
+  // ---- DECAY (8) ----
+  { id:'n10', type:'mcq', category:'Decay',
+    q:'A smartphone worth ₱42,000 depreciates 22% per year under the declining-balance method. What is its value after 3 years? (nearest peso)',
+    options:['₱19,931','₱14,280','₱25,553','₱17,719'], correct:0,
+    explain:'A = 42000(0.78)³ ≈ ₱19,931. ₱14,280 is the straight-line trap (22% × 3 = 66% flat loss); the others use 2 years or a 25% rate by mistake.',
+    hint:'Multiply 42,000 by 0.78, three times in a row.' },
+  { id:'n11', type:'mcq', category:'Decay',
+    q:'A forest covering 5,000 hectares shrinks by 3% per year due to logging. About how many hectares remain after 5 years?',
+    options:['4,294 ha','4,426 ha','4,250 ha','3,869 ha'], correct:0,
+    explain:'A = 5000(0.97)⁵ ≈ 4,294 ha. 4,250 ha is the straight-line trap (3% × 5 = 15% flat loss); the others come from using 4 years or a 5% rate.',
+    hint:'Multiply 5,000 by 0.97, five times in a row.' },
+  { id:'n12', type:'mcq', category:'Decay',
+    q:'A medication\'s concentration in the bloodstream drops by 15% of its CURRENT level every hour. Starting from 200 mg, about how much remains after 4 hours?',
+    options:['104 mg','123 mg','89 mg','82 mg'], correct:0,
+    explain:'A = 200(0.85)⁴ ≈ 104 mg. The distractors come from using 3 or 5 hours, or mistakenly using a 20% hourly loss.',
+    hint:'Multiply 200 by 0.85, four times in a row.' },
+  { id:'n13', type:'mcq', category:'Decay',
+    q:'A generator worth ₱95,000 drops to about ₱54,872 after 3 years of steady compound depreciation. Which is closest to the annual depreciation rate?',
+    options:['17%','15%','20%','25%'], correct:0,
+    explain:'(1 − r)³ = 54872/95000 ≈ 0.5776 → 1 − r ≈ 0.833 → r ≈ 16.7%, which rounds to about 17% — the closest option.',
+    hint:'Divide the new value by the old value, then take a cube root.' },
+  { id:'n14', type:'mcq', category:'Decay',
+    q:'Which statement correctly compares straight-line depreciation to declining-balance depreciation, using the same original value, rate, and number of years (more than 1 year)?',
+    options:[
+      'Declining-balance leaves the higher remaining value',
+      'Straight-line always leaves a higher remaining value',
+      'Both methods always leave exactly the same value',
+      'It depends only on the currency being used'
+    ], correct:0,
+    explain:'Straight-line subtracts a fixed peso amount every year (based on the original value), while declining-balance subtracts a shrinking amount each year — so declining-balance retains more value over time.',
+    hint:'Try P=₱1,000, r=20%, t=3: compare 1000 − (3×200) with 1000(0.8)³.' },
+  { id:'n15', type:'mcq', category:'Decay',
+    q:'Due to 4% annual inflation, modeled as declining-balance decay, about what percentage of ₱1\'s original purchasing power remains after 10 years?',
+    options:['66%', '60%', '70%', '75%'], correct:0,
+    explain:'Multiplier = (0.96)¹⁰ ≈ 0.665, so about 66% of the original purchasing power remains — meaning roughly a third has been eroded by inflation.',
+    hint:'Multiply 0.96 by itself ten times.' },
+  { id:'n16', type:'mcq', category:'Decay',
+    q:'A used car sold at auction for ₱610,000 depreciates 9% per year afterward. About what is it worth after 7 years?',
+    options:['₱315,224','₱346,400','₱286,854','₱195,552'], correct:0,
+    explain:'A = 610000(0.91)⁷ ≈ ₱315,224. The distractors use 6 or 8 years, or mistakenly apply a 15% rate.',
+    hint:'Multiply 610,000 by 0.91, seven times in a row.' },
+  { id:'n17', type:'mcq', category:'Decay',
+    q:'Which equation correctly solves for the depreciation rate r, given the original value P, the value A after t years, and t itself?',
+    options:['r = 1 − (A/P)^(1/t)','r = 1 − (P/A)^t','r = (A/P) − 1','r = (1 − A/P) × t'], correct:0,
+    explain:'Starting from A = P(1−r)^t, divide both sides by P, take the t-th root, then solve for r: r = 1 − (A/P)^(1/t).',
+    hint:'Isolate (1−r) first by dividing both sides by P, then undo the exponent with a root.' },
+
+  // ---- CONCEPT (8) ----
+  { id:'n18', type:'mcq', category:'Concept',
+    q:'In the general formula A = P(1 ± r)^t, which statement correctly distinguishes growth from decay?',
+    options:[
+      'Growth uses (1 + r); decay uses (1 − r)',
+      'Growth uses (1 − r); decay uses (1 + r)',
+      'Both use (1 + r), but decay applies a negative principal instead',
+      'The distinction depends only on whether t is positive or negative'
+    ], correct:0,
+    explain:'Adding r each period compounds the amount upward (growth); subtracting r each period shrinks it toward zero (decay). r itself stays a positive fraction in both cases.',
+    hint:'Look at the sign directly inside the parentheses.' },
+  { id:'n19', type:'mcq', category:'Concept',
+    q:'A student says, "Since the rate is only 5%, the amount barely changes even over many years." How should this claim be evaluated?',
+    options:[
+      'It\'s misleading — compounding at 5% over enough years still produces substantial growth',
+      'It\'s entirely correct, since 5% is a very small number',
+      'It would only be true for depreciation problems, not growth',
+      'It\'s correct because compound interest can never more than double, regardless of time'
+    ], correct:0,
+    explain:'Even a modest rate compounds — 5% per year roughly doubles an amount in about 14–15 years (Rule of 72), which is far from "barely changing."',
+    hint:'Try computing (1.05) raised to a large power, like 20 or 30.' },
+  { id:'n20', type:'mcq', category:'Concept',
+    q:'Which of these describes a purely LINEAR change over time, rather than an exponential one?',
+    options:[
+      'A savings jar getting a fixed ₱500 added every month',
+      'A bank account earning 5% interest compounded annually',
+      'A car depreciating 10% of its current value each year',
+      'A town\'s population growing 2% each year'
+    ], correct:0,
+    explain:'Adding the same fixed peso amount every period is linear (simple) growth. The other three all apply a percentage to a changing base, which is exponential.',
+    hint:'Ask: is the amount added or removed each period a fixed number, or a percentage of something changing?' },
+  { id:'n21', type:'mcq', category:'Concept',
+    q:'Under what condition does the graph of A = P(1 − r)^t approach the horizontal axis but never actually touch zero?',
+    options:[
+      'Whenever r is a proper fraction between 0 and 1',
+      'Only when t happens to be an even number',
+      'Only when the principal P exceeds ₱100,000',
+      'This never happens — the graph always reaches zero'
+    ], correct:0,
+    explain:'As long as r stays a proper fraction between 0 and 1, multiplying by (1−r) every period always leaves a smaller but still-positive amount — the curve approaches zero asymptotically.',
+    hint:'Can multiplying a positive number by another positive number ever produce exactly zero?' },
+  { id:'n22', type:'mcq', category:'Concept',
+    q:'A word problem says a machine\'s value "decreases by a fixed ₱15,000 every year." Which depreciation method does this describe?',
+    options:['Straight-line depreciation','Declining-balance depreciation','Compound interest','Effective annual rate'], correct:0,
+    explain:'A fixed peso amount lost every year — not a percentage of the shrinking balance — is the definition of straight-line depreciation.',
+    hint:'Declining-balance would describe a fixed PERCENTAGE, not a fixed peso amount.' },
+  { id:'n23', type:'mcq', category:'Concept',
+    q:'Which best explains why compound interest eventually outpaces simple interest for the same principal, rate, and time?',
+    options:[
+      'Compound interest earns returns on its own previously earned interest, so growth accelerates',
+      'Compound interest uses a secretly higher rate than what is stated',
+      'Simple interest is only used for very short time periods by definition',
+      'Compound interest and simple interest are mathematically identical formulas'
+    ], correct:0,
+    explain:'Simple interest adds the same fixed amount every period, while compound interest\'s base keeps growing — so later periods earn more than earlier ones.',
+    hint:'Think about what each formula uses as its base: does it change over time, or stay fixed?' },
+  { id:'n24', type:'mcq', category:'Concept',
+    q:'For a depreciating asset modeled by A = P(1 − r)^t, what is the practical meaning of r = 1 (100%)?',
+    options:[
+      'The asset drops straight to zero value in a single period',
+      'The asset would double in value every period',
+      'The asset\'s value would stay exactly the same forever',
+      'This value of r is mathematically impossible to use'
+    ], correct:0,
+    explain:'If r = 1, then (1 − r) = 0, so A = P × 0^t = 0 after just one period — the asset is worth nothing almost immediately.',
+    hint:'Substitute r = 1 into (1 − r) and see what factor you\'re left multiplying by.' },
+  { id:'n25', type:'mcq', category:'Concept',
+    q:'Which of these is the most accurate real-world description of "exponential growth becoming exponential decay"?',
+    options:[
+      'A gadget gaining market share while new, then losing resale value later',
+      'A situation that is mathematically impossible to model at all',
+      'Any exponential formula that reverses its own sign automatically',
+      'A scenario where the principal must become negative partway through'
+    ], correct:0,
+    explain:'Growth and decay are simply two different formulas applied to different phases of an asset\'s life — like a phone\'s adoption growing, then its resale value depreciating — not one formula flipping on its own.',
+    hint:'Think of a product\'s popularity (growth) versus that same product\'s resale value later (decay) — two separate models.' },
+];
+
+/* ==========================================================================
+   2. STATE
+   ========================================================================== */
+const STORAGE_KEY = 'pesoVaultGame_v1';
+const AVATAR_COLORS = ['#C9A227','#1F6F6B','#B5462F','#3D9C96','#CE6B4B','#8A711F','#5B8FB0','#9C6ADE'];
+const WHEEL_COLORS = ['#C9A227','#1F6F6B','#B5462F','#8A711F','#3D9C96','#CE6B4B','#5B8FB0','#9C6ADE'];
+
+let STATE = null;
+function defaultState(){
+  return {
+    roster: [],           // {id,name,score,correct,wrong,skipped,turns}
+    settings: { count:10, timeLimit:45, avoidRepeats:true, sound:true, questionSet:'mixed' },
+    theme: 'dark',
+    game: null            // populated on start
+  };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      const def = defaultState();
+      STATE = Object.assign(def, parsed);
+      STATE.settings = Object.assign(def.settings, parsed.settings||{});
+    }
+    else STATE = defaultState();
+  }catch(e){ STATE = defaultState(); }
+}
+function saveState(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }catch(e){} }
+
+function uid(){ return 's_' + Math.random().toString(36).slice(2,9); }
+function initials(name){
+  const parts = name.trim().split(/\s+/);
+  let s = parts[0][0] || '';
+  if(parts.length>1) s += parts[parts.length-1][0];
+  return s.toUpperCase();
+}
+function colorFor(id){
+  let h=0; for(let i=0;i<id.length;i++) h = (h*31 + id.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+/* ==========================================================================
+   3. SOUND (WebAudio, no external files)
+   ========================================================================== */
+const Sound = (function(){
+  let ctx = null;
+  let technoTimers = [];
+  function ac(){ if(!ctx){ try{ ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(ctx && ctx.state==='suspended'){ ctx.resume(); } return ctx; }
+  function enabled(){ return STATE && STATE.settings.sound; }
+  function tone(freq, dur, type, gainVal, delay, ctxRef){
+    if(!enabled()) return;
+    const c = ctxRef || ac(); if(!c) return;
+    const t0 = c.currentTime + (delay||0);
+    const osc = c.createOscillator(); const gain = c.createGain();
+    osc.type = type||'sine'; osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(gainVal||0.15, t0+0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  function slide(freq1, freq2, dur, type, gainVal, delay){
+    if(!enabled()) return;
+    const c = ac(); if(!c) return;
+    const t0 = c.currentTime + (delay||0);
+    const osc = c.createOscillator(); const gain = c.createGain();
+    osc.type = type||'sawtooth';
+    osc.frequency.setValueAtTime(freq1, t0);
+    osc.frequency.exponentialRampToValueAtTime(freq2, t0+dur);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(gainVal||0.15, t0+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  function kick(t0, c){
+    const osc = c.createOscillator(); const gain = c.createGain();
+    osc.type='sine'; osc.frequency.setValueAtTime(150,t0); osc.frequency.exponentialRampToValueAtTime(45,t0+0.11);
+    gain.gain.setValueAtTime(0.35,t0); gain.gain.exponentialRampToValueAtTime(0.0001,t0+0.16);
+    osc.connect(gain); gain.connect(c.destination); osc.start(t0); osc.stop(t0+0.18);
+  }
+  function hat(t0, c, gainVal){
+    const bufSize = c.sampleRate*0.04;
+    const buf = c.createBuffer(1,bufSize,c.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<bufSize;i++) d[i]=(Math.random()*2-1)*(1-i/bufSize);
+    const src = c.createBufferSource(); src.buffer=buf;
+    const hp = c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=7000;
+    const gain = c.createGain(); gain.gain.setValueAtTime(gainVal||0.09,t0); gain.gain.exponentialRampToValueAtTime(0.0001,t0+0.045);
+    src.connect(hp); hp.connect(gain); gain.connect(c.destination); src.start(t0);
+  }
+  function bass(t0, c, freq){
+    const osc = c.createOscillator(); const gain = c.createGain();
+    osc.type='sawtooth'; osc.frequency.setValueAtTime(freq,t0);
+    const filt = c.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=900;
+    gain.gain.setValueAtTime(0.0001,t0); gain.gain.exponentialRampToValueAtTime(0.14,t0+0.02); gain.gain.exponentialRampToValueAtTime(0.0001,t0+0.16);
+    osc.connect(filt); filt.connect(gain); gain.connect(c.destination); osc.start(t0); osc.stop(t0+0.18);
+  }
+  return {
+    click(){ tone(520,0.08,'triangle',0.12); },
+    tick(){ tone(880,0.05,'square',0.05); },
+    spinWhoosh(){ tone(200,0.4,'sawtooth',0.06); },
+    correct(){ tone(523,0.12,'sine',0.16,0); tone(659,0.12,'sine',0.16,0.1); tone(784,0.2,'sine',0.18,0.2); },
+    wrong(){ tone(220,0.25,'sawtooth',0.15,0); tone(160,0.3,'sawtooth',0.12,0.12); },
+    win(){ [523,659,784,1046].forEach((f,i)=>tone(f,0.22,'sine',0.16,i*0.12)); },
+    reveal(){ tone(392,0.1,'triangle',0.12); },
+    /* Techno/remix beat loop that plays while the wheel spins. Returns a stop() fn. */
+    spinTechno(durationMs){
+      if(!enabled()) return function(){};
+      const c = ac(); if(!c) return function(){};
+      const bpm = 150; const beatSec = 60/bpm; const totalBeats = Math.ceil((durationMs/1000)/beatSec);
+      const bassLine = [110,110,146.8,130.8]; // A2, A2, D3, C3 style riff
+      let stopped = false;
+      for(let i=0;i<totalBeats;i++){
+        const t0 = c.currentTime + i*beatSec;
+        if(i%1===0) kick(t0, c);
+        hat(t0 + beatSec*0.5, c, 0.07);
+        hat(t0 + beatSec*0.25, c, 0.045);
+        hat(t0 + beatSec*0.75, c, 0.045);
+        bass(t0, c, bassLine[i % bassLine.length]);
+      }
+      return function stop(){ stopped = true; };
+    },
+    /* Big celebratory fanfare when a name is selected by the wheel */
+    nameSelected(){
+      const c = ac(); if(!c || !enabled()) return;
+      slide(700, 1400, 0.3, 'sawtooth', 0.12, 0);
+      [784,988,1175,1568].forEach((f,i)=>tone(f,0.28,'triangle',0.2,i*0.07,c));
+      tone(1568,0.5,'sine',0.16,0.28,c);
+      for(let i=0;i<6;i++) hat(c.currentTime+0.32+i*0.045, c, 0.06);
+    },
+  };
+})();
+
+/* ==========================================================================
+   4. CONFETTI
+   ========================================================================== */
+const Confetti = (function(){
+  const canvas = document.getElementById('confettiCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = []; let raf = null;
+  function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+  window.addEventListener('resize', resize); resize();
+  const colors = ['#C9A227','#E8C766','#1F6F6B','#3D9C96','#B5462F','#CE6B4B'];
+  function burst(n){
+    for(let i=0;i<n;i++){
+      particles.push({
+        x: canvas.width/2 + (Math.random()-0.5)*canvas.width*0.5,
+        y: -20 - Math.random()*80,
+        vx: (Math.random()-0.5)*6, vy: 2+Math.random()*4,
+        size: 5+Math.random()*6, color: colors[Math.floor(Math.random()*colors.length)],
+        rot: Math.random()*360, vr: (Math.random()-0.5)*10, life: 0
+      });
+    }
+    if(!raf) loop();
+  }
+  function loop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particles.forEach(p=>{
+      p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.rot += p.vr; p.life++;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot*Math.PI/180);
+      ctx.fillStyle = p.color; ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.6);
+      ctx.restore();
+    });
+    particles = particles.filter(p=> p.y < canvas.height+40 && p.life < 500);
+    if(particles.length>0){ raf = requestAnimationFrame(loop); } else { raf = null; }
+  }
+  return { burst };
+})();
+
+/* ==========================================================================
+   5. TOAST
+   ========================================================================== */
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> el.classList.remove('show'), 2600);
+}
+
+/* ==========================================================================
+   6. SCREEN NAVIGATION
+   ========================================================================== */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ==========================================================================
+   7. SETUP SCREEN LOGIC
+   ========================================================================== */
+function renderChips(){
+  const list = document.getElementById('chipList');
+  if(STATE.roster.length===0){ list.innerHTML = '<p class="chip-empty">No students yet — add names above.</p>'; }
+  else{
+    list.innerHTML = STATE.roster.map(s=>`
+      <div class="chip">
+        <span class="avatar-dot" style="background:${colorFor(s.id)}">${initials(s.name)}</span>
+        <span>${escapeHtml(s.name)}</span>
+        <button data-remove="${s.id}" aria-label="Remove ${escapeHtml(s.name)}">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>`).join('');
+  }
+  const startBtn = document.getElementById('startGameBtn');
+  const startHint = document.getElementById('startHint');
+  if(STATE.roster.length>=2){ startBtn.disabled=false; startHint.textContent = STATE.roster.length+' students ready. Let\'s go!'; }
+  else{ startBtn.disabled=true; startHint.textContent='Add at least 2 students to begin.'; }
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function addStudent(name){
+  name = name.trim();
+  if(!name) return;
+  if(STATE.roster.some(s=>s.name.toLowerCase()===name.toLowerCase())){ toast('That name is already on the roster.'); return; }
+  STATE.roster.push({ id:uid(), name, score:0, correct:0, wrong:0, skipped:0, turns:0 });
+  saveState(); renderChips(); Sound.click();
+}
+
+document.getElementById('addNameBtn').addEventListener('click', ()=>{
+  const inp = document.getElementById('nameInput');
+  addStudent(inp.value); inp.value=''; inp.focus();
+});
+document.getElementById('nameInput').addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){ e.preventDefault(); document.getElementById('addNameBtn').click(); }
+});
+document.getElementById('chipList').addEventListener('click', (e)=>{
+  const btn = e.target.closest('[data-remove]'); if(!btn) return;
+  const id = btn.getAttribute('data-remove');
+  STATE.roster = STATE.roster.filter(s=>s.id!==id);
+  saveState(); renderChips(); Sound.click();
+});
+document.getElementById('clearRosterBtn').addEventListener('click', ()=>{
+  if(STATE.roster.length && !confirm('Remove all students from the roster?')) return;
+  STATE.roster = []; saveState(); renderChips();
+});
+document.getElementById('sampleClassBtn').addEventListener('click', ()=>{
+  const sample = ['Ana Reyes','Miguel Santos','Bea Fernandez','Carlo Domingo','Ella Cruz','Josh Ramos','Nadia Torres','Paolo Villanueva'];
+  sample.forEach(n=>{ if(!STATE.roster.some(s=>s.name===n)) STATE.roster.push({ id:uid(), name:n, score:0, correct:0, wrong:0, skipped:0, turns:0 }); });
+  saveState(); renderChips(); toast('Sample class loaded.');
+});
+
+function activeBank(){
+  if(STATE.settings.questionSet==='mcq24') return QUESTION_BANK_MCQ24;
+  if(STATE.settings.questionSet==='mcq25') return QUESTION_BANK_MCQ25;
+  return QUESTION_BANK;
+}
+
+/* Rebuilds the "Number of questions" dropdown to match whichever question
+   set is active, keeping the current selection when it's still valid. */
+function updateQuestionCountOptions(){
+  const bank = activeBank();
+  const max = bank.length;
+  const presetsMap = { mixed:[5,10,16], mcq24:[8,16,24], mcq25:[9,17,25] };
+  const presets = presetsMap[STATE.settings.questionSet] || presetsMap.mixed;
+  const sel = document.getElementById('questionCountSelect');
+  const prevVal = +sel.value || STATE.settings.count;
+  sel.innerHTML = presets.map(n=>{
+    const label = n===max ? `${n} (full bank)` : n<=Math.min(...presets) ? `${n} (quick)` : `${n} (standard)`;
+    return `<option value="${n}">${label}</option>`;
+  }).join('');
+  const validVal = presets.includes(prevVal) ? prevVal : presets[1];
+  sel.value = validVal;
+  STATE.settings.count = validVal;
+}
+
+function updateQBankPreview(){
+  const host = document.getElementById('qbankPreview');
+  if(STATE.settings.questionSet==='mcq24'){
+    host.innerHTML = `<span class="tag tag-growth">Growth</span><span class="tag tag-decay">Decay</span><span class="tag tag-concept">Concept</span>
+      <span class="tag" style="color:var(--text-dim);">Multiple Choice only · Set A · 24 questions</span>`;
+  } else if(STATE.settings.questionSet==='mcq25'){
+    host.innerHTML = `<span class="tag tag-growth">Growth</span><span class="tag tag-decay">Decay</span><span class="tag tag-concept">Concept</span>
+      <span class="tag" style="color:var(--text-dim);">Multiple Choice only · Set B · 25 questions</span>`;
+  } else {
+    host.innerHTML = `<span class="tag tag-growth">Growth</span><span class="tag tag-decay">Decay</span><span class="tag tag-concept">Concept</span>
+      <span class="tag" style="color:var(--text-dim);">Multiple Choice</span><span class="tag" style="color:var(--text-dim);">True/False</span><span class="tag" style="color:var(--text-dim);">Numeric</span>`;
+  }
+}
+
+document.getElementById('questionSetSelect').addEventListener('change', e=>{
+  STATE.settings.questionSet = e.target.value;
+  updateQuestionCountOptions();
+  updateQBankPreview();
+  saveState();
+});
+document.getElementById('questionCountSelect').addEventListener('change', e=>{ STATE.settings.count = +e.target.value; saveState(); });
+document.getElementById('timeLimitSelect').addEventListener('change', e=>{ STATE.settings.timeLimit = +e.target.value; saveState(); });
+document.getElementById('avoidRepeatsCheck').addEventListener('change', e=>{ STATE.settings.avoidRepeats = e.target.checked; saveState(); });
+document.getElementById('soundCheck').addEventListener('change', e=>{ STATE.settings.sound = e.target.checked; saveState(); });
+
+function applySettingsToUI(){
+  document.getElementById('questionSetSelect').value = STATE.settings.questionSet;
+  updateQuestionCountOptions();
+  document.getElementById('questionCountSelect').value = STATE.settings.count;
+  document.getElementById('timeLimitSelect').value = STATE.settings.timeLimit;
+  document.getElementById('avoidRepeatsCheck').checked = STATE.settings.avoidRepeats;
+  document.getElementById('soundCheck').checked = STATE.settings.sound;
+  updateQBankPreview();
+}
+
+/* ==========================================================================
+   8. THEME
+   ========================================================================== */
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', STATE.theme);
+  const icon = document.getElementById('themeIcon');
+  icon.innerHTML = STATE.theme==='dark'
+    ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+    : '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>';
+}
+document.getElementById('themeToggle').addEventListener('click', ()=>{
+  STATE.theme = STATE.theme==='dark' ? 'light' : 'dark'; saveState(); applyTheme(); Sound.click();
+});
+document.getElementById('resetGameBtn').addEventListener('click', ()=>{
+  if(!confirm('Reset the whole game? This clears the roster and all scores.')) return;
+  localStorage.removeItem(STORAGE_KEY); STATE = defaultState(); saveState();
+  renderChips(); applySettingsToUI(); document.getElementById('roundPill').classList.remove('show');
+  document.getElementById('navToggleBtn').style.display='none'; closeNavDrawer();
+  showScreen('screen-setup'); toast('Game reset.');
+});
+
+/* ==========================================================================
+   9. SHUFFLE HELPERS
+   ========================================================================== */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+/* ==========================================================================
+   10. GAME START
+   ========================================================================== */
+/* Build a per-game copy of a question. For MCQ questions, the option order
+   is reshuffled (with the correct index remapped) so the key answer isn't
+   always in the same position every time the game is played. */
+function buildSessionQuestion(q){
+  const copy = Object.assign({}, q);
+  if(q.type==='mcq'){
+    const order = shuffle(q.options.map((_,i)=>i));
+    copy.options = order.map(i=>q.options[i]);
+    copy.correct = order.indexOf(q.correct);
+  }
+  return copy;
+}
+
+document.getElementById('startGameBtn').addEventListener('click', ()=>{
+  if(STATE.roster.length<2) return;
+  const bank = activeBank();
+  const count = Math.min(STATE.settings.count, bank.length);
+  const chosen = shuffle(bank).slice(0, count).map(buildSessionQuestion);
+  STATE.game = {
+    questions: chosen,
+    qIndex: -1,
+    pool: shuffle(STATE.roster.map(s=>s.id)),
+    lastPicked: null,
+    wheelRotation: 0,
+    currentStudentId: null,
+    lifelinesUsed: [],
+    fiftyFiftyRemoved: [],
+    helperShown: false,
+    log: [],
+    timerHandle: null,
+    timeLeft: STATE.settings.timeLimit,
+    answered: false
+  };
+  saveState();
+  goToWheelForNextQuestion();
+});
+
+/* ==========================================================================
+   11. ROUND PROGRESS DOTS
+   ========================================================================== */
+function renderProgressDots(){
+  const total = STATE.game.questions.length;
+  const cur = STATE.game.qIndex;
+  const html = STATE.game.questions.map((_,i)=>{
+    let cls='pdot'; if(i<cur) cls+=' done'; else if(i===cur) cls+=' cur';
+    return `<span class="${cls}"></span>`;
+  }).join('');
+  document.getElementById('progressDots').innerHTML = html;
+  document.getElementById('progressDots2').innerHTML = html;
+  const pill = document.getElementById('roundPill');
+  pill.classList.add('show');
+  pill.textContent = `Round ${Math.min(cur+1,total)}/${total}`;
+}
+
+/* ==========================================================================
+   12. WHEEL SCREEN
+   ========================================================================== */
+function goToWheelForNextQuestion(){
+  STATE.game.qIndex++;
+  if(STATE.game.qIndex >= STATE.game.questions.length){ finishGame(); return; }
+  STATE.game.currentStudentId = null;
+  STATE.game.lifelinesUsed = [];
+  STATE.game.fiftyFiftyRemoved = [];
+  STATE.game.helperShown = false;
+  STATE.game.answered = false;
+  saveState();
+  renderProgressDots();
+  renderWheel();
+  renderWheelScoreboard();
+  renderWheelQuestionPreview();
+  renderNavDrawer();
+  document.getElementById('navToggleBtn').style.display='inline-flex';
+  document.getElementById('pickedBanner').innerHTML = '<p class="sub">Tap spin to call a name</p>';
+  document.getElementById('spinBtn').style.display='inline-flex';
+  document.getElementById('goToQuestionBtn').style.display='none';
+  showScreen('screen-wheel');
+}
+
+/* Renders the current question (read-only) on the wheel screen so the whole
+   class can read and think about it before a name is spun, and it stays
+   visible after the spin too. */
+function renderWheelQuestionPreview(){
+  const g = STATE.game;
+  const q = currentQuestion();
+  const host = document.getElementById('wheelQPreview');
+  const catCls = q.category==='Growth'?'tag-growth':q.category==='Decay'?'tag-decay':'tag-concept';
+  let bodyHtml = '';
+  if(q.type==='mcq'){
+    bodyHtml = `<div class="wqp-opts">${q.options.map((opt,i)=>`
+      <div class="wqp-opt"><span class="opt-letter">${String.fromCharCode(65+i)}</span><span>${escapeHtml(opt)}</span></div>`).join('')}</div>`;
+  } else if(q.type==='tf'){
+    bodyHtml = `<div class="wqp-tf"><span>TRUE</span><span>FALSE</span></div>`;
+  } else if(q.type==='numeric'){
+    bodyHtml = `<p class="wqp-hint">This one needs a typed numeric answer${q.unit==='%'?' (in percent)':q.unit==='₱'?' (in pesos)':''} once a name is called.</p>`;
+  }
+  host.innerHTML = `
+    <div class="wqp-top">
+      <div class="q-tags">
+        <span class="tag ${catCls}">${q.category}</span>
+        <span class="tag" style="color:var(--text-dim);">${TYPE_LABELS[q.type]}</span>
+      </div>
+      <span class="mono" style="font-size:12px; color:var(--muted);">Question ${g.qIndex+1} of ${g.questions.length}</span>
+    </div>
+    <p class="q-text">${escapeHtml(q.q)}</p>
+    ${bodyHtml}
+  `;
+}
+
+function renderWheel(){
+  const names = STATE.roster;
+  const wrap = document.getElementById('wheelLabels');
+  const dial = document.getElementById('wheelDial');
+  if(names.length===0){ wrap.innerHTML=''; dial.style.background='var(--ink-softer)'; return; }
+  const n = names.length;
+  const seg = 360/n;
+  let gradParts = [];
+  names.forEach((s,i)=>{
+    const c = WHEEL_COLORS[i % WHEEL_COLORS.length];
+    gradParts.push(`${c} ${i*seg}deg ${(i+1)*seg}deg`);
+  });
+  dial.style.background = `conic-gradient(${gradParts.join(',')})`;
+  dial.style.transform = `rotate(${STATE.game.wheelRotation}deg)`;
+  // Scale label font-size and radius down as the roster grows so names
+  // never overlap or run into their neighboring segment.
+  const fontSize = n<=6 ? 14 : n<=10 ? 12.5 : n<=16 ? 11 : 9.5;
+  const radius = n<=6 ? 130 : n<=10 ? 140 : n<=16 ? 148 : 155;
+  wrap.innerHTML = names.map((s,i)=>{
+    const angle = i*seg + seg/2;
+    return `<span class="wheel-label" style="font-size:${fontSize}px; transform:rotate(${angle}deg) translateY(-${radius}px) rotate(${-angle}deg);">${escapeHtml(s.name.split(' ')[0])}</span>`;
+  }).join('');
+}
+
+function renderWheelScoreboard(){
+  const host = document.getElementById('wheelScoreboard');
+  host.innerHTML = STATE.roster.map(s=>`
+    <div class="score-chip ${s.id===STATE.game.currentStudentId?'answered-now':''}">
+      <span class="avatar-dot" style="background:${colorFor(s.id)}">${initials(s.name)}</span>
+      <span>${escapeHtml(s.name.split(' ')[0])}</span> <b>${s.score}</b>
+    </div>`).join('');
+}
+
+function pickNextStudentId(){
+  const g = STATE.game;
+  if(STATE.settings.avoidRepeats){
+    if(g.pool.length===0){
+      let refill = STATE.roster.map(s=>s.id);
+      if(refill.length>1 && g.lastPicked){ refill = refill.filter(id=>id!==g.lastPicked).concat(refill.filter(id=>id===g.lastPicked)); }
+      g.pool = shuffle(refill);
+    }
+    const id = g.pool.shift();
+    return id;
+  }else{
+    let id = pick(STATE.roster).id;
+    if(STATE.roster.length>1){ let tries=0; while(id===g.lastPicked && tries<6){ id = pick(STATE.roster).id; tries++; } }
+    return id;
+  }
+}
+
+let wheelSpinning = false;
+document.getElementById('spinBtn').addEventListener('click', ()=>{
+  if(wheelSpinning || STATE.roster.length<2) return;
+  wheelSpinning = true;
+  const SPIN_MS = 4600;
+  Sound.spinTechno(SPIN_MS);
+  const targetId = pickNextStudentId();
+  const targetIndex = STATE.roster.findIndex(s=>s.id===targetId);
+  const n = STATE.roster.length;
+  const seg = 360/n;
+  const targetCenter = targetIndex*seg + seg/2;
+  const jitter = (Math.random()-0.5) * (seg*0.5);
+  const desiredMod = (360 - (targetCenter+jitter)) % 360;
+  const curMod = ((STATE.game.wheelRotation % 360)+360)%360;
+  let delta = desiredMod - curMod; if(delta<0) delta += 360;
+  const spins = 6;
+  STATE.game.wheelRotation += delta + spins*360;
+  const dial = document.getElementById('wheelDial');
+  dial.style.transform = `rotate(${STATE.game.wheelRotation}deg)`;
+
+  document.getElementById('pickedBanner').innerHTML = '<p class="sub">Spinning…</p>';
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('wheelWrap').classList.add('spinning');
+  document.getElementById('beatBars').classList.add('show');
+
+  setTimeout(()=>{
+    wheelSpinning = false;
+    STATE.game.currentStudentId = targetId;
+    STATE.game.lastPicked = targetId;
+    const student = STATE.roster.find(s=>s.id===targetId);
+    student.turns++;
+    saveState();
+    document.getElementById('pickedBanner').innerHTML = `<div class="who">🎉 ${escapeHtml(student.name)}</div><p class="sub">You're up! Get ready to answer.</p>`;
+    document.getElementById('spinBtn').style.display='none';
+    document.getElementById('goToQuestionBtn').style.display='inline-flex';
+    document.getElementById('spinBtn').disabled = false;
+    document.getElementById('wheelWrap').classList.remove('spinning');
+    document.getElementById('beatBars').classList.remove('show');
+    renderWheelScoreboard();
+    Sound.nameSelected();
+    Confetti.burst(90);
+    setTimeout(()=> document.getElementById('pickedBanner').scrollIntoView({behavior:'smooth', block:'center'}), 80);
+  }, SPIN_MS);
+});
+
+document.getElementById('goToQuestionBtn').addEventListener('click', renderQuestionScreen);
+
+/* ==========================================================================
+   12b. QUESTION NAVIGATOR (drawer + preview modal)
+   ========================================================================== */
+function statusFor(qNum){
+  const g = STATE.game;
+  const entry = g.log.find(l=>l.qNum===qNum);
+  if(entry) return entry.result; // 'correct' | 'wrong' | 'skipped'
+  if(qNum === g.qIndex+1) return 'current';
+  return 'upcoming';
+}
+
+function renderNavDrawer(){
+  const g = STATE.game;
+  const host = document.getElementById('navDrawerList');
+  host.innerHTML = g.questions.map((q,i)=>{
+    const qNum = i+1;
+    const status = statusFor(qNum);
+    const entry = g.log.find(l=>l.qNum===qNum);
+    const rowCls = status==='current' ? 'current' : (entry ? 'done' : '');
+    const numCls = entry ? entry.result : '';
+    const badge = status==='current' ? '<span class="mono" style="color:var(--gold-light);">Now</span>'
+      : entry ? (entry.result==='correct'?'✓ Correct':entry.result==='wrong'?'✗ Wrong':'⤼ Skipped')
+      : 'Upcoming';
+    return `<button type="button" class="nav-q-row ${rowCls}" data-qnum="${qNum}">
+      <span class="nav-q-num ${numCls}">${qNum}</span>
+      <span class="nav-q-body">
+        <span class="nav-q-snippet">${escapeHtml(q.q)}</span>
+        <span class="nav-q-meta">${q.category} · ${badge}</span>
+      </span>
+    </button>`;
+  }).join('');
+  host.querySelectorAll('.nav-q-row').forEach(btn=>{
+    btn.addEventListener('click', ()=> openQuestionPreviewModal(+btn.dataset.qnum));
+  });
+}
+
+function openNavDrawer(){
+  renderNavDrawer();
+  document.getElementById('navDrawer').classList.add('show');
+  document.getElementById('navBackdrop').classList.add('show');
+  Sound.click();
+}
+function closeNavDrawer(){
+  document.getElementById('navDrawer').classList.remove('show');
+  document.getElementById('navBackdrop').classList.remove('show');
+}
+document.getElementById('navToggleBtn').addEventListener('click', openNavDrawer);
+document.getElementById('navCloseBtn').addEventListener('click', closeNavDrawer);
+document.getElementById('navBackdrop').addEventListener('click', closeNavDrawer);
+
+function openQuestionPreviewModal(qNum){
+  const g = STATE.game;
+  const q = g.questions[qNum-1];
+  const entry = g.log.find(l=>l.qNum===qNum);
+  const catCls = q.category==='Growth'?'tag-growth':q.category==='Decay'?'tag-decay':'tag-concept';
+  let bodyHtml = '';
+  if(q.type==='mcq'){
+    bodyHtml = `<div class="wqp-opts">${q.options.map((opt,i)=>{
+      const isCorrect = entry && i===q.correct;
+      return `<div class="wqp-opt"${isCorrect?' style="border-color:var(--teal); color:var(--teal-light);"':''}><span class="opt-letter">${String.fromCharCode(65+i)}</span><span>${escapeHtml(opt)}</span></div>`;
+    }).join('')}</div>`;
+  } else if(q.type==='tf'){
+    bodyHtml = `<div class="wqp-tf">
+      <span${entry && q.correct===true?' style="border-color:var(--teal); color:var(--teal-light);"':''}>TRUE</span>
+      <span${entry && q.correct===false?' style="border-color:var(--teal); color:var(--teal-light);"':''}>FALSE</span>
+    </div>`;
+  } else if(q.type==='numeric'){
+    bodyHtml = `<p class="wqp-hint">Numeric answer${entry?`: <b class="mono" style="color:var(--teal-light);">${q.unit==='₱'?'₱':''}${q.answer.toLocaleString()}${q.unit==='%'?'%':''}</b>`:' — revealed once this question is reached.'}</p>`;
+  }
+  let statusHtml = '';
+  if(entry){
+    statusHtml = `<div class="qpm-status ${entry.result==='correct'?'correct':entry.result==='wrong'?'wrong':''}">
+      <b>${escapeHtml(entry.student)}</b> answered "${escapeHtml(entry.given)}" — ${entry.result==='correct'?'Correct ✓':entry.result==='wrong'?'Wrong ✗':'Skipped ⤼'}
+    </div>`;
+  } else if(qNum === g.qIndex+1){
+    statusHtml = `<div class="qpm-status">This is the current question.</div>`;
+  } else {
+    statusHtml = `<div class="qpm-status">Not reached yet — the correct answer stays hidden until then.</div>`;
+  }
+  document.getElementById('qpmCard').innerHTML = `
+    <button class="qpm-close" id="qpmCloseBtn" aria-label="Close preview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="wqp-top">
+      <div class="q-tags">
+        <span class="tag ${catCls}">${q.category}</span>
+        <span class="tag" style="color:var(--text-dim);">${TYPE_LABELS[q.type]}</span>
+      </div>
+      <span class="mono" style="font-size:12px; color:var(--muted);">Question ${qNum} of ${g.questions.length}</span>
+    </div>
+    <p class="q-text">${escapeHtml(q.q)}</p>
+    ${bodyHtml}
+    ${statusHtml}
+  `;
+  document.getElementById('qpmBackdrop').classList.add('show');
+  document.getElementById('qpmCloseBtn').addEventListener('click', closeQuestionPreviewModal);
+}
+function closeQuestionPreviewModal(){ document.getElementById('qpmBackdrop').classList.remove('show'); }
+document.getElementById('qpmBackdrop').addEventListener('click', (e)=>{ if(e.target.id==='qpmBackdrop') closeQuestionPreviewModal(); });
+window.addEventListener('keydown', (e)=>{
+  if(e.key==='Escape'){ closeQuestionPreviewModal(); closeNavDrawer(); }
+});
+
+/* ==========================================================================
+   13. QUESTION SCREEN
+   ========================================================================== */
+const CATEGORY_ICONS = {
+  Growth: `<svg viewBox="0 0 48 48" fill="none"><path d="M6 40c8-1 14-6 18-14s8-14 18-16" stroke="#3D9C96" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="10" r="4" fill="#E8C766"/></svg>`,
+  Decay: `<svg viewBox="0 0 48 48" fill="none"><path d="M6 8c8 2 14 8 18 16s8 14 18 16" stroke="#CE6B4B" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8" stroke-linejoin="round"/><circle cx="42" cy="40" r="4" fill="#CE6B4B"/></svg>`,
+  Concept: `<svg viewBox="0 0 48 48" fill="none"><path d="M24 6a12 12 0 0 0-7 22c1.5 1.2 2 2.5 2 4v2h10v-2c0-1.5.5-2.8 2-4a12 12 0 0 0-7-22z" stroke="#E8C766" stroke-width="2.4"/><path d="M20 40h8" stroke="#E8C766" stroke-width="2.4" stroke-linecap="round"/></svg>`
+};
+const TYPE_LABELS = { mcq:'Multiple Choice', tf:'True / False', numeric:'Numeric Answer' };
+
+let currentAnswerState = null; // {selectedOptIndex, selectedBool, numericValue}
+
+function currentQuestion(){ return STATE.game.questions[STATE.game.qIndex]; }
+
+function renderQuestionScreen(){
+  const g = STATE.game;
+  const q = currentQuestion();
+  const student = STATE.roster.find(s=>s.id===g.currentStudentId);
+
+  document.getElementById('turnAvatar').style.background = colorFor(student.id);
+  document.getElementById('turnAvatar').textContent = initials(student.name);
+  document.getElementById('turnName').textContent = student.name;
+
+  document.getElementById('qCatTag').textContent = q.category;
+  document.getElementById('qCatTag').className = 'tag ' + (q.category==='Growth'?'tag-growth':q.category==='Decay'?'tag-decay':'tag-concept');
+  document.getElementById('qTypeTag').textContent = TYPE_LABELS[q.type];
+  document.getElementById('qCounter').textContent = `Question ${g.qIndex+1} of ${g.questions.length}`;
+  document.getElementById('qIconWrap').innerHTML = `<div class="q-icon">${CATEGORY_ICONS[q.category]}</div>`;
+  document.getElementById('qText').textContent = q.q;
+
+  currentAnswerState = { selectedOptIndex:null, selectedBool:null, numericValue:'' };
+
+  renderAnswerArea(q);
+  renderLifelinePanel(q);
+  document.getElementById('helperPop').innerHTML = '';
+  document.getElementById('feedbackBanner').className = 'feedback-banner';
+  document.getElementById('nextRow').style.display = 'none';
+  document.getElementById('submitRow').style.display = 'flex';
+  document.getElementById('submitAnswerBtn').disabled = true;
+
+  renderProgressDots();
+  startTimer(q);
+  showScreen('screen-question');
+}
+
+function renderAnswerArea(q){
+  const host = document.getElementById('answerArea');
+  const g = STATE.game;
+  if(q.type==='mcq'){
+    host.innerHTML = `<div class="opts-mcq" id="mcqOpts">${q.options.map((opt,i)=>`
+      <button class="opt-btn" data-idx="${i}" type="button">
+        <span class="opt-letter">${String.fromCharCode(65+i)}</span><span>${escapeHtml(opt)}</span>
+      </button>`).join('')}</div>`;
+    host.querySelectorAll('.opt-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(g.answered) return;
+        currentAnswerState.selectedOptIndex = +btn.dataset.idx;
+        host.querySelectorAll('.opt-btn').forEach(b=> b.classList.remove('selected'));
+        btn.classList.add('selected');
+        document.getElementById('submitAnswerBtn').disabled = false;
+        Sound.click();
+      });
+    });
+  } else if(q.type==='tf'){
+    host.innerHTML = `<div class="opts-tf">
+      <button class="tf-btn tf-true" data-val="true" type="button">TRUE</button>
+      <button class="tf-btn tf-false" data-val="false" type="button">FALSE</button>
+    </div>`;
+    host.querySelectorAll('.tf-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(g.answered) return;
+        currentAnswerState.selectedBool = btn.dataset.val==='true';
+        host.querySelectorAll('.tf-btn').forEach(b=> b.classList.remove('selected'));
+        btn.classList.add('selected');
+        document.getElementById('submitAnswerBtn').disabled = false;
+        Sound.click();
+      });
+    });
+  } else if(q.type==='numeric'){
+    host.innerHTML = `<div class="opts-numeric">
+      <span class="num-prefix">${q.unit==='₱'?'₱':''}</span>
+      <input type="number" inputmode="decimal" id="numericInput" placeholder="Type your answer…" step="any">
+      <span class="num-prefix">${q.unit==='%'?'%':''}</span>
+    </div>`;
+    const inp = document.getElementById('numericInput');
+    inp.addEventListener('input', ()=>{
+      currentAnswerState.numericValue = inp.value;
+      document.getElementById('submitAnswerBtn').disabled = inp.value.trim()==='';
+    });
+    inp.addEventListener('keydown', e=>{ if(e.key==='Enter' && inp.value.trim()!=='') document.getElementById('submitAnswerBtn').click(); });
+  }
+}
+
+/* ---- Lifelines ---- */
+const LIFELINE_DEFS = [
+  { id:'fifty', label:'50 / 50', types:['mcq'],
+    icon:'<path d="M4 4h16v16H4z"/><path d="M12 4v16"/>' },
+  { id:'class', label:'Ask the Class', types:['mcq','tf','numeric'],
+    icon:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14 20c0-2.4 1.7-4.4 4-5.4"/>' },
+  { id:'friend', label:'Phone a Friend', types:['mcq','tf','numeric'],
+    icon:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 3a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c1 .3 2 .5 3 .7a2 2 0 0 1 1.7 2z"/>' },
+  { id:'pass', label:'Pass', types:['mcq','tf','numeric'],
+    icon:'<path d="M4 12h13M13 6l6 6-6 6"/>' , cls:'pass-btn'},
+];
+
+function renderLifelinePanel(q){
+  const host = document.getElementById('lifelinePanel');
+  const used = STATE.game.lifelinesUsed;
+  host.innerHTML = LIFELINE_DEFS.map(ll=>{
+    const applicable = ll.types.includes(q.type);
+    const isUsed = used.includes(ll.id);
+    const disabled = !applicable || isUsed;
+    return `<button class="ll-btn ${ll.cls||''}" data-ll="${ll.id}" ${disabled?'disabled':''} title="${!applicable?'Not available for this question type':(isUsed?'Already used':'')}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ll.icon}</svg>
+      ${ll.label}
+    </button>`;
+  }).join('');
+  host.querySelectorAll('.ll-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=> useLifeline(btn.dataset.ll));
+  });
+}
+
+function useLifeline(id){
+  const g = STATE.game;
+  if(g.answered || g.lifelinesUsed.includes(id)) return;
+  const q = currentQuestion();
+  g.lifelinesUsed.push(id);
+  Sound.click();
+  const pop = document.getElementById('helperPop');
+
+  if(id==='fifty' && q.type==='mcq'){
+    const wrongIdxs = q.options.map((_,i)=>i).filter(i=>i!==q.correct);
+    const toRemove = shuffle(wrongIdxs).slice(0,2);
+    g.fiftyFiftyRemoved = toRemove;
+    toRemove.forEach(i=>{
+      const btn = document.querySelector(`.opt-btn[data-idx="${i}"]`);
+      if(btn){ btn.disabled = true; btn.classList.add('hidden-5050'); }
+    });
+    pop.innerHTML = helperMsg('Two incorrect choices have been removed. Two options remain.');
+  }
+  else if(id==='class'){
+    if(q.type==='mcq'){
+      const correctPct = 45 + Math.floor(Math.random()*26);
+      let remaining = 100-correctPct;
+      const others = q.options.map((_,i)=>i).filter(i=>i!==q.correct);
+      const shares = others.map(()=>Math.random());
+      const sum = shares.reduce((a,b)=>a+b,0);
+      const parts = others.map((idx,k)=>({idx, pct: k===others.length-1 ? remaining - shares.slice(0,-1).reduce((a,b)=>a+Math.round(b/sum*remaining),0) : Math.round(shares[k]/sum*remaining)}));
+      const all = q.options.map((opt,i)=> i===q.correct ? {idx:i,pct:correctPct} : parts.find(p=>p.idx===i));
+      pop.innerHTML = helperMsg('Here\'s how the rest of the class voted:') + `<div class="poll-bars">${all.map(a=>`
+        <div class="poll-row"><span class="plabel">${String.fromCharCode(65+a.idx)}</span><div class="ptrack"><div class="pfill" style="width:${a.pct}%"></div></div><span class="pct">${a.pct}%</span></div>`).join('')}</div>`;
+    } else if(q.type==='tf'){
+      const correctPct = 55 + Math.floor(Math.random()*21);
+      const truePct = q.correct ? correctPct : 100-correctPct;
+      pop.innerHTML = helperMsg('Here\'s how the rest of the class voted:') + `<div class="poll-bars">
+        <div class="poll-row"><span class="plabel">T</span><div class="ptrack"><div class="pfill" style="width:${truePct}%"></div></div><span class="pct">${truePct}%</span></div>
+        <div class="poll-row"><span class="plabel">F</span><div class="ptrack"><div class="pfill" style="width:${100-truePct}%"></div></div><span class="pct">${100-truePct}%</span></div>
+      </div>`;
+    } else {
+      const spread = q.answer * 0.18 + q.tolerance;
+      const guess = Math.round((q.answer + (Math.random()-0.5)*spread) * 100)/100;
+      pop.innerHTML = helperMsg(`Class average guess: <b class="mono" style="color:var(--gold-light);">${q.unit==='₱'?'₱':''}${guess.toLocaleString()}${q.unit==='%'?'%':''}</b> — not necessarily exact, but it's in the ballpark.`);
+    }
+  }
+  else if(id==='friend'){
+    const others = STATE.roster.filter(s=>s.id!==g.currentStudentId);
+    const friend = others.length ? pick(others) : null;
+    const name = friend ? friend.name.split(' ')[0] : 'a classmate';
+    pop.innerHTML = helperMsg(`📞 Calling ${escapeHtml(name)}… <span style="display:block; margin-top:6px; font-style:italic;">"${escapeHtml(q.hint)}"</span>`);
+  }
+  else if(id==='pass'){
+    revealAnswer(null, true);
+    return;
+  }
+  saveState();
+  renderLifelinePanel(q);
+}
+function helperMsg(text){
+  return `<div class="helper-pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg><div>${text}</div></div>`;
+}
+
+/* ---- Timer ---- */
+function startTimer(q){
+  clearInterval(STATE.game.timerHandle);
+  const track = document.getElementById('timerTrack');
+  const fill = document.getElementById('timerFill');
+  if(STATE.settings.timeLimit===0){ track.style.display='none'; return; }
+  track.style.display='block';
+  STATE.game.timeLeft = STATE.settings.timeLimit;
+  fill.style.width='100%'; fill.classList.remove('warn');
+  STATE.game.timerHandle = setInterval(()=>{
+    STATE.game.timeLeft--;
+    const pct = Math.max(0, STATE.game.timeLeft/STATE.settings.timeLimit*100);
+    fill.style.width = pct+'%';
+    if(STATE.game.timeLeft<=10){ fill.classList.add('warn'); if(STATE.game.timeLeft>0) Sound.tick(); }
+    if(STATE.game.timeLeft<=0){
+      clearInterval(STATE.game.timerHandle);
+      if(!STATE.game.answered) revealAnswer(null, false, true);
+    }
+  }, 1000);
+}
+
+/* ---- Submit / Reveal ---- */
+document.getElementById('submitAnswerBtn').addEventListener('click', ()=>{
+  const q = currentQuestion();
+  let given;
+  if(q.type==='mcq') given = currentAnswerState.selectedOptIndex;
+  else if(q.type==='tf') given = currentAnswerState.selectedBool;
+  else given = currentAnswerState.numericValue;
+  revealAnswer(given, false);
+});
+
+function revealAnswer(given, wasPassed, wasTimeout){
+  const g = STATE.game;
+  if(g.answered) return;
+  g.answered = true;
+  clearInterval(g.timerHandle);
+  const q = currentQuestion();
+  const student = STATE.roster.find(s=>s.id===g.currentStudentId);
+
+  document.querySelectorAll('.opt-btn, .tf-btn').forEach(b=>b.disabled=true);
+  const numInput = document.getElementById('numericInput'); if(numInput) numInput.disabled = true;
+  document.getElementById('submitRow').style.display='none';
+  document.querySelectorAll('.ll-btn').forEach(b=>b.disabled=true);
+
+  let isCorrect = false, answerGivenText = '';
+
+  if(wasPassed){
+    answerGivenText = 'Passed';
+  } else if(wasTimeout){
+    answerGivenText = "Time's up";
+  } else if(q.type==='mcq'){
+    isCorrect = given===q.correct;
+    answerGivenText = given!=null ? q.options[given] : '(no answer)';
+  } else if(q.type==='tf'){
+    isCorrect = given===q.correct;
+    answerGivenText = given===true?'True':given===false?'False':'(no answer)';
+  } else if(q.type==='numeric'){
+    const num = parseFloat(given);
+    isCorrect = !isNaN(num) && Math.abs(num - q.answer) <= q.tolerance;
+    answerGivenText = (given===''||given==null||isNaN(num)) ? '(no answer)' : (q.unit==='₱'?'₱':'')+given+(q.unit==='%'?'%':'');
+  }
+
+  // Always reveal the correct answer, even on a pass or timeout, so the
+  // class still learns the right response.
+  if(q.type==='mcq'){
+    document.querySelectorAll('.opt-btn').forEach(b=>{
+      const idx = +b.dataset.idx;
+      if(idx===q.correct) b.classList.add('correct-mark');
+      else if(!wasPassed && !wasTimeout && idx===given) b.classList.add('wrong-mark');
+    });
+  } else if(q.type==='tf'){
+    const trueBtn = document.querySelector('.tf-true'), falseBtn = document.querySelector('.tf-false');
+    if(q.correct===true) trueBtn.classList.add('correct-mark'); else if(!wasPassed && !wasTimeout && given===true) trueBtn.classList.add('wrong-mark');
+    if(q.correct===false) falseBtn.classList.add('correct-mark'); else if(!wasPassed && !wasTimeout && given===false) falseBtn.classList.add('wrong-mark');
+  } else if(q.type==='numeric' && numInput && !wasPassed && !wasTimeout){
+    numInput.classList.add(isCorrect ? 'correct-mark' : 'wrong-mark');
+  }
+
+  // Show correct answer for MCQ/TF already marked above; for numeric show explicit text in feedback.
+  const banner = document.getElementById('feedbackBanner');
+  const head = document.getElementById('fbHead');
+  const explain = document.getElementById('fbExplain');
+  const pointsEl = document.getElementById('fbPoints');
+
+  let pointsEarned = 0;
+  let resultLabel = 'wrong';
+
+  if(wasPassed){
+    banner.className='feedback-banner wrong show';
+    head.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12h13M13 6l6 6-6 6"/></svg> Passed`;
+    resultLabel = 'skipped';
+    student.skipped++;
+    Sound.wrong();
+  } else if(wasTimeout){
+    banner.className='feedback-banner wrong show';
+    head.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Time's Up!`;
+    resultLabel = 'skipped';
+    student.skipped++;
+    Sound.wrong();
+  } else if(isCorrect){
+    const lifelinePenalty = Math.min(g.lifelinesUsed.length*2, 6);
+    pointsEarned = Math.max(4, 10 - lifelinePenalty);
+    banner.className='feedback-banner correct show';
+    head.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg> Correct!`;
+    resultLabel = 'correct';
+    student.correct++; student.score += pointsEarned;
+    Sound.correct(); Confetti.burst(70);
+  } else {
+    banner.className='feedback-banner wrong show';
+    head.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg> Not quite`;
+    resultLabel = 'wrong';
+    student.wrong++;
+    Sound.wrong();
+  }
+
+  let explainText = q.explain;
+  if(q.type==='numeric'){
+    explainText = `Correct answer: ${q.unit==='₱'?'₱':''}${q.answer.toLocaleString()}${q.unit==='%'?'%':''}. ` + explainText;
+  }
+  explain.textContent = explainText;
+  pointsEl.textContent = pointsEarned>0 ? `+${pointsEarned} points for ${student.name.split(' ')[0]}` : 'No points this round';
+
+  g.log.push({
+    qNum: g.qIndex+1, question: q.q, category: q.category, type: q.type,
+    student: student.name, given: answerGivenText, result: resultLabel,
+    lifelines: g.lifelinesUsed.slice()
+  });
+
+  document.getElementById('nextRow').style.display='flex';
+  document.getElementById('nextQuestionBtn').textContent = (g.qIndex+1>=g.questions.length) ? 'See Results' : 'Continue';
+  saveState();
+  renderWheelScoreboard();
+  renderNavDrawer();
+  setTimeout(()=> banner.scrollIntoView({behavior:'smooth', block:'center'}), 80);
+}
+
+document.getElementById('nextQuestionBtn').addEventListener('click', goToWheelForNextQuestion);
+
+/* ==========================================================================
+   14. SUMMARY SCREEN
+   ========================================================================== */
+function finishGame(){
+  const g = STATE.game;
+  const totalAnswered = g.log.filter(l=>l.result!=='skipped').length;
+  const totalCorrect = g.log.filter(l=>l.result==='correct').length;
+  const totalSkipped = g.log.filter(l=>l.result==='skipped').length;
+  const totalLifelines = g.log.reduce((sum,l)=>sum+l.lifelines.length,0);
+  const accuracy = g.log.length ? Math.round(totalCorrect/g.log.length*100) : 0;
+
+  document.getElementById('statAccuracy').textContent = accuracy+'%';
+  document.getElementById('statCorrect').textContent = totalCorrect+' / '+g.log.length;
+  document.getElementById('statLifelines').textContent = totalLifelines;
+  document.getElementById('statSkipped').textContent = totalSkipped;
+
+  const sorted = STATE.roster.slice().sort((a,b)=> b.score-a.score || b.correct-a.correct);
+  document.getElementById('summarySub').textContent = sorted.length && sorted[0].score>0
+    ? `${sorted[0].name} leads the class with ${sorted[0].score} points!`
+    : `Great effort, everyone — review the log below.`;
+
+  document.getElementById('leaderboardList').innerHTML = sorted.map((s,i)=>`
+    <div class="lb-row rank-${i+1}">
+      <div class="lb-rank">${i+1}</div>
+      <span class="avatar-dot" style="background:${colorFor(s.id)}">${initials(s.name)}</span>
+      <div class="lb-name">${escapeHtml(s.name)}</div>
+      <div class="lb-meta">${s.correct}✓ ${s.wrong}✗ ${s.skipped}⤼ · ${s.turns} turn${s.turns===1?'':'s'}</div>
+      <div class="lb-score">${s.score} pts</div>
+    </div>`).join('');
+
+  document.getElementById('logTableBody').innerHTML = g.log.map(l=>`
+    <tr>
+      <td class="mono">${l.qNum}</td>
+      <td>${escapeHtml(l.question)}</td>
+      <td>${escapeHtml(l.student)}</td>
+      <td>${escapeHtml(l.given)}</td>
+      <td><span class="result-pill ${l.result}">${l.result==='correct'?'Correct':l.result==='wrong'?'Wrong':'Skipped'}</span></td>
+      <td class="mono">${l.lifelines.length ? l.lifelines.join(', ') : '—'}</td>
+    </tr>`).join('');
+
+  saveState();
+  showScreen('screen-summary');
+  Sound.win();
+  Confetti.burst(160);
+  setTimeout(()=>Confetti.burst(100), 400);
+}
+
+document.getElementById('playAgainBtn').addEventListener('click', ()=>{
+  STATE.roster.forEach(s=>{ s.score=0; s.correct=0; s.wrong=0; s.skipped=0; s.turns=0; });
+  saveState();
+  document.getElementById('startGameBtn').click();
+});
+document.getElementById('newClassBtn').addEventListener('click', ()=>{
+  localStorage.removeItem(STORAGE_KEY);
+  STATE = defaultState(); saveState();
+  renderChips(); applySettingsToUI();
+  document.getElementById('roundPill').classList.remove('show');
+  document.getElementById('navToggleBtn').style.display='none'; closeNavDrawer();
+  showScreen('screen-setup');
+});
+document.getElementById('exportCsvBtn').addEventListener('click', ()=>{
+  const g = STATE.game;
+  let csv = 'Question #,Category,Type,Question,Student,Answer Given,Result,Lifelines Used\n';
+  g.log.forEach(l=>{
+    const row = [l.qNum, l.category, l.type, l.question, l.student, l.given, l.result, l.lifelines.join('; ')]
+      .map(v=> `"${String(v).replace(/"/g,'""')}"`).join(',');
+    csv += row+'\n';
+  });
+  csv += '\nStudent,Score,Correct,Wrong,Skipped,Turns\n';
+  STATE.roster.forEach(s=>{
+    csv += [s.name,s.score,s.correct,s.wrong,s.skipped,s.turns].map(v=>`"${v}"`).join(',')+'\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+  a.href = url; a.download = `peso-vault-results_${stamp}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  toast('Results exported as CSV.');
+});
+
+/* ==========================================================================
+   15. INIT
+   ========================================================================== */
+function init(){
+  loadState();
+  applyTheme();
+  applySettingsToUI();
+  renderChips();
+  if(STATE.game && STATE.game.qIndex>-1 && STATE.game.qIndex < STATE.game.questions.length){
+    // resume mid-game
+    renderProgressDots();
+    document.getElementById('navToggleBtn').style.display='inline-flex';
+    renderNavDrawer();
+    if(STATE.game.currentStudentId && !STATE.game.answered){
+      renderQuestionScreen();
+    } else {
+      renderWheel(); renderWheelScoreboard(); renderWheelQuestionPreview();
+      document.getElementById('pickedBanner').innerHTML = '<p class="sub">Tap spin to call a name</p>';
+      showScreen('screen-wheel');
+    }
+  }
+  window.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter' && document.getElementById('screen-wheel').classList.contains('active')){
+      const goBtn = document.getElementById('goToQuestionBtn');
+      if(goBtn.style.display!=='none'){ goBtn.click(); }
+      else{ document.getElementById('spinBtn').click(); }
+    }
+  });
+}
+if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', init); } else { init(); }
+
+})();
+</script>
+</body>
+</html>
